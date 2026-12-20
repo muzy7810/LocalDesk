@@ -20,5 +20,5 @@ def writer(root):
 
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise ValueError("另一项维护正在提交，请稍后重新读取登记与预览。") from exc
+            raise ValueError("另一个 LocalDesk 窗口正在启动，请稍后重试。") from exc
         yield

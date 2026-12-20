@@ -22,9 +22,9 @@ def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     identity = dict(
         app="LocalDesk",
-        version="1.0.1",
+        version="2.0.0-beta.1",
         instance=desk.key_for(ROOT),
-        build="release-2",
+        build="console-2",
         token=secrets.token_hex(24),
     )
     info = ROOT / "server.json"
@@ -58,34 +58,10 @@ def main():
             server.access = secrets.token_urlsafe(32)
             guard.protect()
             server.desk = Projects(ROOT)
-            desk.ASSETS["/classic"] = desk.ASSETS["/"]
-            for ext, mime in [
-                ("html", "text/html"),
-                ("js", "text/javascript"),
-                ("css", "text/css"),
-            ]:
-                name = "project." + ext
-                desk.ASSETS["/" if ext == "html" else "/" + name] = (name, mime)
-            desk.ASSETS["/context.js"] = ("context.js", "text/javascript")
             server.assets = {
                 name: (APP / "web" / name).read_bytes()
                 for name, _ in desk.ASSETS.values()
             }
-            server.assets["index.html"] = server.assets["index.html"].replace(
-                b"<nav aria-label=",
-                '<a href="/">返回项目 · 当前只读</a><nav aria-label='.encode(),
-            )
-            server.assets["desk.js"] = (
-                server.assets["desk.js"]
-                .replace(
-                    b"'X-Desk': 'local',",
-                    b"'X-Desk': 'local','X-Preview':sessionStorage.getItem('access'),",
-                )
-                .replace(
-                    b"JSON.stringify({ op, ...data })",
-                    b'JSON.stringify({ op:"classic", request:{op,...data} })',
-                )
-            )
             atomic(
                 info,
                 encode(

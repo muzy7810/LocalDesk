@@ -1,65 +1,45 @@
-# LocalDesk
+# LocalDesk 2 Beta
 
-**Turn a rough draft into a reviewed document. Run the same workflow next week with fresh material.**
+Run repeatable workflows with AI assistants already on your Windows PC. Pause a task, change the next instruction, or hand a step to another assistant without rebuilding the conversation.
 
-[Download for Windows x64](https://github.com/muzy7810/LocalDesk/releases/latest/download/LocalDesk-Windows-x64.zip) · [中文说明](README.zh-CN.md) · [Report a problem](https://github.com/muzy7810/LocalDesk/issues)
+[Download Windows x64 Beta](https://github.com/muzy7810/LocalDesk/releases/download/v2.0.0-beta.1/LocalDesk-Windows-x64.zip) · [中文使用说明](README.zh-CN.md) · [Pre-release](https://github.com/muzy7810/LocalDesk/releases/tag/v2.0.0-beta.1) · [Stable 1.0.1](https://github.com/muzy7810/LocalDesk/releases/tag/v1.0.1)
 
-LocalDesk is a Windows workspace for people who write reports, product updates and summaries with AI. Start with one assistant. When a second opinion would help, let another session review the first draft, then revise it without losing the original.
+![LocalDesk dashboard with running, blocked and completed tasks](docs/home.png)
 
-The **interface and default writing prompts are in Simplified Chinese**. Try the built-in example without signing in. Real runs require a supported assistant and may use your account quota.
+## Start in a minute
 
-![A saved feedback workflow, review notes and the revised report](docs/demo.gif)
+Extract the entire ZIP and double-click **LocalDesk.cmd**. Leave its window open while tasks run. The browser UI is in Simplified Chinese. Use one signed-in assistant to start.
 
-*This recording opens saved results from a real run on synthetic feedback. Two entries were labeled A and B. The draft counted two people. The reviewers questioned that assumption, and the revision kept the entry count while marking the number of people as unknown.*
+1. Describe a task and click **开始** or press Ctrl + Enter.
+2. Review the output in **任务**. **定位文件** selects the exported Markdown file in Explorer.
+3. Choose **存为工作流** to reuse a task. Click a workflow name to edit it and **启动** to run it.
 
-## Local discovery
+Try a weekly report. Set the first step to total each column of a CSV and the second to summarize changes without guessing. Connect a dedicated folder once. Each new run snapshots up to 20 top-level UTF-8 TXT, MD or CSV files totaling at most 75 KB. No originals are modified.
 
-Starting in 1.0.1, launch automatically indexes your own LocalDesk workspace, or supported assistant session titles, skill and plugin metadata if no workspace exists. Metadata can contain sensitive text. It stays local unless you explicitly include and send it. Set `LOCALDESK_NO_IMPORT=1` before launching to disable discovery. Restart the service after changing settings. No previous schedules are activated.
+## What runs
 
-## Try it in under a minute
+- Steps use the default assistant unless specified. A handoff carries the goal, inputs, completed steps, decisions, next actions and user corrections. Each successful workflow can update its own short, editable memory.
+- Pause interrupts the active step. Resume retries that step with its original inputs, including after a restart. Remote requests may still incur charges. You can also append instructions to a completed task.
+- This beta handles text workflows and opt-in Codex web research. It does not operate desktop interfaces, run arbitrary scripts, publish content or execute imported schedules. Older workflows requiring such actions may need edits.
+- Assistant integrations use native clients. [Codex CLI](https://github.com/openai/codex) requires a discoverable Windows executable and `codex login`. The Codex web option requires search access. [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) requires a compatible desktop installation at its default path. WorkBuddy uses Node.js and a separate Tencent CLI login. See [setup](README.zh-CN.md) for the tested package and install command. Both third-party integrations are experimental.
 
-1. Extract the [release ZIP](https://github.com/muzy7810/LocalDesk/releases/latest) into its own folder. Use **LocalDesk-Windows-x64.zip**, which includes the runtime.
-2. Double-click **LocalDesk.cmd**. Leave the console open while working. LocalDesk opens a loopback page in your default browser.
-3. Click **试试反馈周报示例** for an offline walkthrough with fixed results. In this example four comments come from three distinct user IDs.
-4. For a real task, write a goal and add optional text. **下一步** shows what will go to each assistant. **确认并开始** starts the run.
+## Data and consent
 
-[Home screen](docs/home.png) · [Review example](docs/review.png) · [Revised document](docs/revision.png)
+The browser connects to loopback. The default local store is `~/Documents/LocalDesk-Private/console-v2`. This folder contains plaintext inputs, answers, workflow memory and local access information. Keep it private. Back up the folder with the server stopped. Archiving preserves the task.
 
-## Save the work you repeat
+Startup reads available local indexes and imports old workflow definitions without modifying the originals. Set `LOCALDESK_NO_IMPORT=1` before launch to disable discovery. Existing imports remain. Local records can include assistant titles and skill descriptions. Selecting a session can retrieve a recent Codex answer, a WorkBuddy assistant message, or a DeepSeek turn summary, up to 5,000 characters.
 
-On a completed text project choose **保存为工作流**, give it a short name and edit the reusable goal. Remove any case-specific details in the goal. Open **工作流 → 运行** or click its name on the home page next time. Add fresh input and confirm the outgoing content. The saved workflow retains the goal and assigned assistants. Old sources, drafts and project-only notes stay behind. Accepted global preferences still apply.
+Models may run in the cloud. Running a workflow shares its instructions, context, memory and previous outputs with the selected providers. Optional approval for a dedicated folder includes **future files** under the same arrangement. Editing and saving the workflow resets that approval. Only use content you can share. Masking is partial. Use web search only for public information. Windows access controls restrict assistant access to the console store. They do not isolate the entire PC or override provider logging policies.
 
-A workflow runs a writing sequence, with optional review and final review. Revision is a separate, explicit call. The workflow runner does not execute arbitrary scripts, scheduled jobs or n8n graphs. Legacy LocalDesk workflow instructions can be copied into a new project for editing.
+## Development
 
-## Connect an assistant
-
-| Assistant | Requirements and scope |
-| --- | --- |
-| [Codex](https://github.com/openai/codex) | Recommended. Make the Windows CLI executable available on PATH and run `codex login`. Check with `codex login status`. One assistant can write and review in separate sessions. |
-| DeepSeek Harness | Optional, experimental. Uses an existing Windows installation under LocalAppData and its compatible headless component. Only for public material. Desktop mode is explicitly selected, uses the foreground and cannot protect originals. |
-| WorkBuddy | Optional, experimental. Requires Node.js and a compatible Tencent CodeBuddy CLI. See [setup details](README.zh-CN.md#助手设置). Sign-in is separate from the desktop app. Only for public material. |
-
-LocalDesk ships no assistant binaries or credentials. Availability of optional adapters depends on the installed vendor versions. An installation check cannot prove that a session will succeed. If authorization expires during review, restore it and resume the missing step from the project.
-
-## Privacy and limits
-
-- LocalDesk stores projects, delivery files, preferences and execution receipts as local, unencrypted files under `%USERPROFILE%\Documents\LocalDesk-Private\projects-v1`. You can set `LOCALDESK_HOME` to a dedicated local folder **before** launch. Use a trusted single-user machine. The older workspace is separate.
-- The app serves on 127.0.0.1. Do not share the launch URL, session files or data directory. Completion can involve remote services. Selected assistants receive the goal, processed input, applicable preferences and any included previous answer. Review also gets the draft. Final review and revision can include review notes. Providers may apply their own settings and retention policies.
-- Add UTF-8 TXT, Markdown or CSV files up to 72,000 bytes and 18,000 characters. File selection takes an exclusive Windows lock during execution. Close other programs using that file first. Pasting and dragging do not lock originals. Masking covers some common patterns and text in double brackets. Check each preview manually.
-- The built-in sample analysis checks counts and exact quotes locally. For general writing, model opinions can be wrong. Check important claims yourself. An interrupted connection may leave remote execution uncertain. There is no automatic resend.
-- For support, include the version, Windows version, assistant type and steps using invented content. Never post tokens, session IDs, private documents or raw logs.
-
-## Develop on Windows
-
-Run from the repository root in a Python 3.12+ virtual environment on Windows x64.
+Use Windows x64, Python 3.12+ and pywin32. The portable build verifies hashes for the embedded Python and pywin32 downloads.
 
 ```powershell
 python -m pip install -r requirements.txt
-python -B preview.py
 python -B -m unittest discover -s tests
+python -B preview.py
 python build.py
 ```
 
-The build downloads checksum-pinned [Python for Windows](https://www.python.org/downloads/windows/) and [pywin32](https://pypi.org/project/pywin32/312/) archives and writes `build/LocalDesk-Windows-x64.zip`. Build from a clean checkout. Tests use isolated fixtures. Real assistant verification is separate and may consume quota.
-
-[MIT](LICENSE) covers the LocalDesk source. The Windows archive includes the Python and pywin32 license texts under `runtime/`. Third-party assistants remain subject to their respective terms.
+[MIT](LICENSE) covers LocalDesk. Portable distributions include Python and pywin32 licenses under runtime. Assistant services have their own terms.

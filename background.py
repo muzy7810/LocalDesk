@@ -11,6 +11,7 @@ class LoginRequired(ValueError):
 def available():
     found = {}
     from codex_run import executable
+
     exe = executable()
     if exe:
         try:
@@ -27,7 +28,7 @@ def available():
     if (app / "DeepSeek Harness.exe").is_file():
         if (app / "resources/app.asar").is_file():
             found["DeepSeek"] = "已安装 · 登录待确认"
-        found["DeepSeek桌面"] = "占用桌面"
+
     try:
         command("WorkBuddy")
         found["WorkBuddy"] = "组件已安装 · 登录待确认"
@@ -157,7 +158,10 @@ def run(engine, path, prompt, receipt, stop):
                     break
                 except subprocess.TimeoutExpired:
                     first = None
-                    if stop.is_set() or time.monotonic() - start > 95:
+                    if stop.is_set():
+                        child.kill()
+                        return None
+                    if time.monotonic() - start > 150:
                         child.kill()
                         raise ValueError(engine + " 已断开，远端结果未知，请勿重复发送")
         finally:

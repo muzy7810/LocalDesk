@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from projects import Projects, prompt, validate, counts
+from projects import Projects, snapshot, parse_reply
 
 
 class Feedback(unittest.TestCase):
@@ -33,295 +33,145 @@ class Feedback(unittest.TestCase):
         self.root = Path(folder.name)
         self.app = Projects(self.root)
 
-    def plan(self, table="A", parent=""):
-        key = self.app.request(
-            dict(op="plan", goal="给出三条建议", table=table, parent=parent)
+        self.app.engines = {"Codex": "已登录", "DeepSeek": "test"}
+
+    def call(self, op, **data):
+        return self.app.request(dict(op=op, **data))
+
+    def flow(self, **extra):
+        key = self.call(
+            "save",
+            name="Plan",
+            steps=[dict(text="first"), dict(text="second", agent="DeepSeek")],
+            **extra
         )["id"]
-        return self.app.data["projects"][key]
+        return self.app.db["flows"][key]
 
-    def rule(self, value):
-        self.app.request(dict(op="rule", value=value))
-
-    def result(self, p):
-        return dict(counts(p), fixes=[[i, q, "建议"] for i, u, q in p["rows"][-3:]])
-
-    def test_method(self):
-        self.rule("reject")
-        self.assertFalse(self.plan()["rule"])
-        self.rule("adopt")
-        self.app = Projects(self.root)
-        a = self.plan()
-        self.assertEqual(counts(a), dict(rows=4, people=3))
-        a["report"] = self.result(a)
-        b = self.plan("B", a["id"])
-        self.assertEqual(counts(b), dict(rows=5, people=4))
-        self.assertNotIn("闪退", prompt(b, "analysis"))
-        self.rule("ask")
-        self.assertFalse(self.plan()["rule"])
-        self.assertTrue(b["rule"])
-
-    def test_missing_and_false_quotes(self):
-        self.rule("adopt")
-        p = self.plan("C")
-        d = self.result(p)
-        self.assertIsNone(validate(p, "analysis", d)["people"])
-        with self.assertRaises(ValueError):
-            validate(p, "analysis", dict(d, people=2))
-        d["fixes"][0][1] = "伪造"
-        with self.assertRaises(ValueError):
-            validate(p, "analysis", d)
-
-    def test_restart(self):
-        p = self.plan()
-        self.app.change(p, "running")
-        app = Projects(self.root)
-        recovered = app.data["projects"][p["id"]]
-        self.assertEqual(recovered["state"], "unknown")
-        with self.assertRaises(ValueError):
-            app.request(
-                dict(
-                    op="start",
-                    id=p["id"],
-                    rev=recovered["rev"],
-                    scope="all",
-                    rule=False,
-                )
-            )
-
-    @patch("projects.execute")
-    def test_interrupted_review(self, execute):
-        p = self.plan()
-        execute.side_effect = [json.dumps(self.result(p)), TimeoutError()]
-        request = dict(op="start", id=p["id"], rev=0, scope="all", rule=False)
-        self.app.request(request)
-        with self.assertRaises(ValueError):
-            self.app.request(request)
-        for _ in range(100):
-            if not self.app.active:
+    def finish(self, k):
+        for _ in range(300):
+            if k not in self.app.active:
                 break
-            time.sleep(0.02)
-        recovered = Projects(self.root).data["projects"][p["id"]]
-        self.assertEqual(recovered["state"], "unknown")
-        self.assertEqual(recovered["report"], self.result(p))
-        self.assertEqual(execute.call_count, 2)
-        self.assertIn("待核报告", execute.call_args.args[1])
-
-    def test_project_memory_and_handoff(self):
-        from context_notes import compose
-
-        def draft(**kwargs):
-            key = self.app.request(
-                dict(op="draft", goal="test", source="public", **kwargs)
-            )["id"]
-            return self.app.data["projects"][key]
-
-        p = draft()
-        p["answer"] = "first result"
-        self.app.request(dict(op="remember", scope=p["id"], text="unique-method"))
-        self.app = Projects(self.root)
-        child = draft(parent=p["id"], previous=False)
-        self.assertIn("unique-method", compose(self.app.data, child))
-        self.assertNotIn("first result", compose(self.app.data, child))
-        self.assertNotIn("unique-method", compose(self.app.data, draft()))
-        ref = dict(id=p["id"], rev=0)
-        key = self.app.request(dict(op="handoff", **ref))["key"]
-        result = {"ref": key, "pass": True, "note": "fixture"}
-        with self.assertRaises(ValueError):
-            self.app.request(
-                dict(
-                    op="importReview",
-                    value=json.dumps(dict(result, ref="wrong")),
-                    **ref
-                )
-            )
-        self.app.request(dict(op="importReview", value=json.dumps(result), **ref))
-        self.assertEqual(self.app.data["projects"][p["id"]]["external"][0]["ref"], key)
-        self.app.request(dict(op="forget", key=self.app.data["memory"][0]["id"]))
-        self.assertNotIn("unique-method", compose(self.app.data, child))
-
-    def test_hidden_data_and_proposal(self):
-        import context_notes
-
-        req = self.app.request
-        key = req(
-            dict(
-                op="draft",
-                goal="test [[UNSENT]]",
-                source="[[NEVER-SEND]] 13800001234 user@example.com",
-            )
-        )["id"]
-        p = self.app.data["projects"][key]
-        p["answer"] = "draft"
-        p["candidate"] = "核对实际依据"
-        self.app.save()
-        body = context_notes.handoff(self.app.data, p)[
-            "text"
-        ] + self.app.file.read_text(encoding="utf8")
-        for value in ("NEVER-SEND", "13800001234", "user@example.com", "UNSENT"):
-            self.assertNotIn(value, body)
-        with self.assertRaises(ValueError):
-            req(
-                dict(
-                    op="start",
-                    id=key,
-                    rev=0,
-                    primary="DeepSeek",
-                    scope="analysis",
-                    rule=False,
-                )
-            )
-        self.assertNotIn(p["candidate"], context_notes.instructions(self.app.data, p))
-        req(dict(op="decide", choice="project", id=key, rev=0))
-        self.assertIn(
-            p["candidate"], context_notes.instructions(Projects(self.root).data, p)
-        )
-        self.assertNotIn(
-            p["candidate"], context_notes.instructions(self.app.data, self.plan())
-        )
+            time.sleep(0.01)
+        self.assertNotIn(k, self.app.active)
+        return self.call("detail", id=k)
 
     def test_windows_guard_denies_project_file(self):
-        import guard, subprocess
+        import subprocess, guard
 
         with patch.object(guard, "ROOT", self.root):
-            blocked = subprocess.run(
-                guard.command([sys.executable, "-I", "-c", "print(42)"]),
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                timeout=10,
-            )
-            self.assertIn(b"PermissionError", blocked.stderr)
-            self.assertEqual(blocked.stdout, b"")
+
+            def check():
+                return subprocess.run(
+                    guard.command(
+                        [
+                            sys.executable,
+                            "-I",
+                            "-c",
+                            'import sys;open(sys.argv[1],"rb")',
+                            self.app.file,
+                        ]
+                    ),
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=10,
+                )
+
+            self.flow()
+            self.assertIn(b"PermissionError", check().stderr)
             guard.protect()
-            self.plan()
-            with self.app.file.open("rb") as f:
-                self.assertTrue(f.read(1))
-            result = subprocess.run(
-                guard.command(
-                    [
-                        sys.executable,
-                        "-I",
-                        "-c",
-                        'import sys;open(sys.argv[1],"rb")',
-                        self.app.file,
-                    ]
-                ),
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                timeout=10,
-            )
-            self.assertIn(b"PermissionError", result.stderr)
+            self.assertTrue(self.app.file.read_bytes())
+            self.assertIn(b"PermissionError", check().stderr)
 
-    @patch("projects.background.run")
-    @patch("projects.execute")
-    def test_login_block_and_resume(self, execute, other):
-        import background
-
-        execute.side_effect = [
-            json.dumps(dict(answer="kept", lesson="draft method")),
-            json.dumps({"pass": True, "note": "verified"}),
-        ]
-        other.side_effect = background.LoginRequired("login")
-        req = self.app.request
-        key = req(dict(op="draft", goal="write", source="public"))["id"]
-
-        def settle():
-            for _ in range(120):
-                if not self.app.active:
-                    break
-                time.sleep(0.025)
-            return self.app.data["projects"][key]
-
-        req(
-            dict(
-                op="start",
-                id=key,
-                rev=0,
-                scope="analysis",
-                reviewer="WorkBuddy",
-                public=True,
-            )
-        )
-        p = settle()
+    @patch(
+        "background.run", return_value='{"result":"report","memory":"prefer totals"}'
+    )
+    @patch("codex_run.execute", return_value='{"result":"30","decision":"sum"}')
+    def test_handoff_consent_and_updated_folder(self, first, second):
+        (self.root / "sample.txt").write_text("A [[private]]")
+        f = self.flow(folder=str(self.root))
+        b = dict(flow=f["id"], rev=f["rev"], request="one")
+        v = self.call("start", **b)
+        self.assertNotIn("private", str(v))
+        b.update(proof=v["proof"], remember=True)
+        (self.root / "sample.txt").write_text("B")
+        changed = self.call("start", **b)
+        self.assertNotEqual(changed["proof"], b["proof"])
+        first.assert_not_called()
+        b.update(proof=changed["proof"])
+        k = self.call("start", **b)["id"]
+        self.assertEqual(self.call("start", **b)["id"], k)
+        t = self.finish(k)
+        self.assertEqual(t["state"], "done")
+        self.assertIn("sum", second.call_args.args[2])
+        self.assertEqual(f["memory"], "prefer totals")
         self.assertEqual(
-            (p["state"], p["answer"], p["candidate"]),
-            ("blocked", "kept", "draft method"),
+            (self.root / "results" / t["file"]).read_text("utf-8-sig"), "report"
         )
-        self.assertEqual(execute.call_count, 1)
-        req(dict(op="resumeCheck", id=key, rev=p["rev"], reviewer="Codex"))
-        self.assertEqual(settle()["state"], "done")
-        self.assertEqual([r["step"] for r in p["runs"]], ["write", "check", "check"])
+        (self.root / "sample.txt").write_text("C")
+        other = self.call("start", flow=f["id"], rev=f["rev"], request="two")
+        t = self.finish(other["id"])
+        self.assertEqual(t["input"]["sample.txt"], "C")
+        self.assertIn("prefer totals", first.call_args.args[1])
 
-    def test_original_restore_and_stale_file(self):
-        import original, win32security as sec
-
-        path = self.root / "original.txt"
-        path.write_text("example", encoding="utf8")
-
-        def descriptor():
-            return sec.ConvertSecurityDescriptorToStringSecurityDescriptor(
-                sec.GetFileSecurity(str(path), 4), 1, 4
-            )
-
-        source, _ = original.inspect_file(path)
-        old = descriptor()
-        with self.assertRaises(TimeoutError):
-            with original.protect_original(source):
-                with self.assertRaises(OSError):
-                    path.read_text()
-                self.assertEqual(descriptor(), old)
-                raise TimeoutError()
-        self.assertEqual(descriptor(), old)
-        path.write_text("changed", encoding="utf8")
+    @patch(
+        "codex_run.execute",
+        side_effect=['{"ask":"date?"}', "invalid", '{"result":"yes"}'],
+    )
+    def test_wait_retry_archive(self, run):
+        key = self.call("start", goal="test", request="one")["id"]
+        t = self.finish(key)
+        self.assertEqual(t["state"], "waiting")
+        self.call("continue", id=key, rev=t["rev"], note="Friday", request="two")
+        t = self.finish(key)
+        self.assertEqual(t["state"], "error")
         with self.assertRaises(ValueError):
-            with original.protect_original(source):
-                self.fail("changed original accepted")
+            self.call("continue", id=key, rev=0, request="stale")
+        self.call("continue", id=key, rev=t["rev"], request="three")
+        t = self.finish(key)
+        self.assertEqual(t["state"], "done")
+        self.assertIn("Friday", run.call_args.args[1])
+        self.call("archive", id=key, rev=t["rev"])
+        self.assertTrue(self.call("list")["tasks"][0]["archived"])
 
-    @patch("projects.background.run")
-    @patch("projects.execute")
-    def test_resume_final_only(self, execute, other):
-        import background
+    @patch("codex_run.execute", return_value='{"result":"part one"}')
+    @patch("background.run", side_effect=TimeoutError())
+    def test_restart_resume_only_pending_step(self, second, first):
+        f = self.flow()
+        b = dict(flow=f["id"], rev=1, request="one")
+        k = self.call("start", proof=self.call("start", **b)["proof"], **b)["id"]
+        t = self.finish(k)
+        self.assertEqual(t["state"], "error")
+        self.app.db["tasks"][k]["state"] = "running"
+        self.app.save()
+        self.app = Projects(self.root)
+        self.app.engines = {"Codex": "ready"}
+        t = self.call("detail", id=k)
+        self.assertEqual(t["state"], "paused")
+        b = dict(id=k, rev=t["rev"], agent="Codex", request="two")
+        self.call("continue", proof=self.call("continue", **b)["proof"], **b)
+        t = self.finish(k)
+        self.assertEqual(len(t["done"]), 2)
+        self.assertIn("part one", first.call_args.args[1])
+        self.assertEqual(second.call_count, 1)
 
-        req = self.app.request
-        execute.return_value = json.dumps(dict(answer="draft", lesson="check source"))
-        other.side_effect = [
-            json.dumps({"pass": True, "note": "review"}),
-            background.LoginRequired("login"),
-            json.dumps({"pass": True, "note": "final"}),
-        ]
-        key = req(dict(op="draft", goal="test", source="public"))["id"]
+    def test_text_boundaries(self):
+        for v in ("[]", "{}", '{"result":3}', "broken"):
+            with self.assertRaises(ValueError):
+                parse_reply(v)
+        for data in [b"X" * 75001, b"[[private", b"\xff\xff"]:
+            (self.root / "a.txt").write_bytes(data)
+            with self.assertRaises(ValueError):
+                snapshot(str(self.root))
+        with self.assertRaises(ValueError):
+            snapshot("relative")
 
-        def settle():
-            for _ in range(100):
-                if not self.app.active:
-                    break
-                time.sleep(0.025)
-            return self.app.data["projects"][key]
-
-        req(
-            dict(
-                op="start",
-                id=key,
-                rev=0,
-                scope="analysis",
-                reviewer="DeepSeek",
-                public=True,
-                third=True,
-            )
-        )
-        p = settle()
-        self.assertEqual(p["state"], "blocked")
-        req(
-            dict(
-                op="resumeCheck",
-                id=key,
-                rev=p["rev"],
-                reviewer="WorkBuddy",
-                public=True,
-            )
-        )
-        self.assertEqual(settle()["finalReview"]["note"], "final")
-        self.assertEqual(execute.call_count, 1)
-        self.assertEqual(
-            [r["step"] for r in p["runs"]], ["write", "check", "final", "final"]
-        )
-        self.assertIn("review", other.call_args.args[2])
+    def test_missing_engine_paused_and_removed(self):
+        self.app.engines = {}
+        with self.assertRaises(ValueError):
+            self.call("start", goal="test", request="one")
+        f = self.flow()
+        self.call("toggle", id=f["id"], rev=1)
+        with self.assertRaises(ValueError):
+            self.call("start", flow=f["id"], rev=2, request="two")
+        self.call("remove", id=f["id"], rev=2)
+        self.assertFalse(self.call("list")["flows"])

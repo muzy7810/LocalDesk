@@ -49,18 +49,32 @@ with fetch(
     )
     (runtime / "pywin32-LICENSE.txt").write_bytes(wheel.read("win32/License.txt"))
 
-for path in Path(".").iterdir():
-    if (
-        path.is_file()
-        and path.name != "build.py"
-        and (
-            path.suffix in (".py", ".ps1", ".cmd", ".md", ".yml")
-            or path.name == "LICENSE"
-        )
-    ):
-        shutil.copyfile(path, target / path.name)
-shutil.copytree("web", target / "web")
-shutil.copytree("docs", target / "docs")
+for name in (
+    "activity.py",
+    "background.py",
+    "codex_run.py",
+    "context_notes.py",
+    "desk.py",
+    "folders.py",
+    "guard.py",
+    "locking.py",
+    "preview.py",
+    "projects.py",
+    "sources.py",
+    "storage.py",
+    "text-only.yml",
+    "LocalDesk.cmd",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "web/index.html",
+    "web/app.js",
+    "web/app.css",
+    "docs/home.png",
+):
+    dest = target / name
+    dest.parent.mkdir(exist_ok=True)
+    shutil.copyfile(name, dest)
 print(
     shutil.make_archive(
         str(build / "LocalDesk-Windows-x64"), "zip", target.parent, "LocalDesk"

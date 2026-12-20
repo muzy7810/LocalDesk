@@ -7,7 +7,7 @@ from pathlib import Path
 SID = "S-1-5-21-1307139725-2239872367-2498071052-51021"
 ROOT = Path(
     os.environ.get("LOCALDESK_HOME")
-    or Path.home() / "Documents/LocalDesk-Private/projects-v1"
+    or Path.home() / "Documents/LocalDesk-Private/console-v2"
 ).absolute()
 
 
@@ -19,7 +19,7 @@ def protect():
     import win32security as sec
 
     if ROOT.is_symlink() or ROOT.is_junction():
-        raise ValueError("预览数据目录不能是链接")
+        raise ValueError("任务数据目录不能是链接")
     acl = sec.GetFileSecurity(
         str(ROOT), sec.DACL_SECURITY_INFORMATION
     ).GetSecurityDescriptorDacl()
@@ -36,7 +36,7 @@ def protect():
             if flags & 16:
                 continue
             if kind not in (0, 1):
-                raise ValueError("预览目录权限不兼容")
+                raise ValueError("工作目录权限不兼容")
             add = (
                 protected.AddAccessAllowedAceEx
                 if kind == 0
@@ -112,7 +112,7 @@ def launch(root, args):
                 if target != root:
                     continue
                 raise
-            raise PermissionError("预览数据可被助手读取，已阻止执行")
+            raise PermissionError("任务数据可被助手读取，已阻止执行")
     finally:
         sec.RevertToSelf()
     scope = job.CreateJobObject(None, "")

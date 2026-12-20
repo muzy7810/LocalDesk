@@ -2,64 +2,26 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>LocalDesk · 个人工作台</title>
-    <link rel="stylesheet" href="/desk.css" />
-    <script defer src="/desk.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LocalDesk · 工作台</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/app.js"></script>
   </head>
   <body>
-    <aside>
-      <div class="brand">
-        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-          <path fill="#a6a4fe" d="M7 2h21l-7 13H0Z" />
-          <path fill="#5356d6" d="M7 10h21l-7 13H0z" />
-          <path fill="#30349a" d="M0 15h12l5 5h11l-5 8H0Z" />
-          <path d="M5 22h7" stroke="white" stroke-width="2" /></svg
-        ><span>LocalDesk</span>
+    <header>
+      <div class="wrap">
+        <button data-go="home" class="brand"><i></i>LocalDesk</button>
+        <nav>
+          <button data-go="home">总览</button
+          ><button data-go="flows">工作流</button
+          ><button data-go="tasks">任务</button
+          ><button data-go="local">本机记录</button>
+        </nav>
+        <button id="agents" data-go="agents">助手</button>
       </div>
-      <nav aria-label="页面"></nav>
-      <div id="origins"></div>
-      <div id="util"></div>
-    </aside>
-    <main>
-      <div class="top">
-        <div id="tools">
-          <span id="glass"></span
-          ><input
-            id="search"
-            type="search"
-            aria-label="搜索"
-            title="按 Ctrl K 搜索，或拖入 TXT、Markdown"
-            placeholder="搜索工作、文件或工具"
-            autocomplete="off"
-          /><kbd>Ctrl K</kbd>
-        </div>
-        <button
-          class="mini"
-          data-a="reload"
-          aria-label="刷新本机记录"
-          title="刷新本机记录"
-          id="reload"
-        ></button>
-        <div id="start"></div>
-      </div>
-      <div class="interior">
-        <div class="heading">
-          <h1></h1>
-          <div id="commands"></div>
-        </div>
-        <div id="status" role="status"></div>
-        <div id="warnings"></div>
-        <section id="content">正在读取本机记录…</section>
-      </div>
-    </main>
-    <dialog aria-labelledby="title">
-      <div class="bar">
-        <h2 id="title"></h2>
-        <button data-a="close" aria-label="关闭">×</button>
-      </div>
-      <div id="detail"></div>
-      <div id="notice" role="status"></div>
-    </dialog>
+    </header>
+    <main class="wrap"><p>正在打开工作台…</p></main>
+    <dialog></dialog>
+    <div id="toast" role="status" hidden></div>
   </body>
 </html>
