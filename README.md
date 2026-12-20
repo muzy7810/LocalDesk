@@ -12,6 +12,10 @@ The **interface and default writing prompts are in Simplified Chinese**. Try the
 
 *This recording opens saved results from a real run on synthetic feedback. Two entries were labeled A and B. The draft counted two people. The reviewers questioned that assumption, and the revision kept the entry count while marking the number of people as unknown.*
 
+## Local discovery
+
+Starting in 1.0.1, launch automatically indexes your own LocalDesk workspace, or supported assistant session titles, skill and plugin metadata if no workspace exists. Metadata can contain sensitive text. It stays local unless you explicitly include and send it. Set `LOCALDESK_NO_IMPORT=1` before launching to disable discovery. Restart the service after changing settings. No previous schedules are activated.
+
 ## Try it in under a minute
 
 1. Extract the [release ZIP](https://github.com/muzy7810/LocalDesk/releases/latest) into its own folder. Use **LocalDesk-Windows-x64.zip**, which includes the runtime.

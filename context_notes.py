@@ -1,5 +1,6 @@
 """Read-only catalog and explicitly selected project context."""
 
+import os
 import json
 from pathlib import Path
 from storage import need, now, digest, encode, atomic, validate
@@ -19,21 +20,42 @@ def mask(text):
 
 
 class ReadOnlyWorkspace:
-    root = Path.home() / "Documents/LocalDesk-Private/personal"
+    root = Path(
+        os.environ.get("LOCALDESK_DATA")
+        or next(
+            (
+                folder
+                for folder in (
+                    Path.home() / "Documents/LocalDesk-Private/personal",
+                    Path.home() / ".localdesk",
+                )
+                if (folder / "workspace.json").is_file()
+            ),
+            Path.home() / ".localdesk",
+        )
+    )
     path = root / "workspace.json"
 
     def read(self):
-        from storage import Store
+        from storage import Store, empty
+        import sources, activity
 
-        return Store.read(self)
+        if os.environ.get("LOCALDESK_NO_IMPORT") == "1":
+            return empty(), digest(encode(empty()))
+        if self.path.is_file():
+            return Store.read(self)
+        doc = empty()
+        for n, root in enumerate(sources.suggestions()):
+            key = f"local-{n}"
+            doc["roots"][key] = dict(root, id=key)
+        doc["historySources"] = [h for h in activity.HOSTS if activity.available(h)]
+        return doc, digest(encode(doc))
 
 
 def catalog():
-    source = ReadOnlyWorkspace.path
-    need(source.is_file(), "未找到本机正式工作区")
-    raw = source.read_bytes()
-    doc = json.loads(raw)
-    validate(doc)
+    import activity, sources
+
+    doc, version = ReadOnlyWorkspace().read()
     items = []
     for group in ("flows", "cards", "plans", "tasks"):
         for value in doc[group].values():
@@ -60,7 +82,39 @@ def catalog():
             if group == "tasks":
                 item["summary"] = value.get("note", "")[:300]
             items.append(item)
-    return dict(items=items, version=digest(raw)[:10])
+    history = activity.read(doc)
+    for row in history["items"]:
+        if not row.get("hidden"):
+            items.append(
+                dict(
+                    group="sessions",
+                    name=row["name"],
+                    id=row["id"],
+                    summary=" · ".join(
+                        filter(
+                            None,
+                            [
+                                activity.LABELS[row["host"]],
+                                row["time"][:10],
+                                row["project"],
+                                row.get("note"),
+                                row.get("next"),
+                            ],
+                        )
+                    ),
+                )
+            )
+    found, issues = sources.scan(doc)
+    for row in found:
+        items.append(
+            dict(
+                group="skills",
+                name=row["name"],
+                id=row["id"],
+                summary=row["host"] + " · " + row["summary"],
+            )
+        )
+    return dict(items=items, version=version[:10], issues=issues + history["issues"])
 
 
 def instructions(data, p):

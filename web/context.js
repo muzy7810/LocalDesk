@@ -45,7 +45,7 @@ function flowsPage() {
   return (
     '<h1>工作流</h1><p class="muted">把做过的项目存成工作流，换一份材料就能再用。</p>' +
     saved +
-    (setup.classic ? '<a href="#flows">从原工作台选用已有工作流 →</a>' : "") +
+    localCards(localRows("flows")) +
     '<h2 class="stack">内置工作流</h2><section><div class="line"><strong>用户反馈分析</strong><a class="btn" href="#sample">使用样表 →</a></div>Codex 分析　→　本机核对引用与统计　→　独立会话复核</section>' +
     (Object.values(data.projects).some((p) => p.state === "ready")
       ? "<h2>待复核</h2>" +
@@ -178,6 +178,7 @@ function bindNoteForm() {
   if (selected && route()[0] === "draft" && !route()[1]) {
     $("#materialText").hidden = false;
     $("#sourceText").value = selected;
+    $("#target").value = "根据所附说明继续完成：" + selected.split("\n")[0];
     selected = null;
   }
   if ($("#keep"))
@@ -284,17 +285,65 @@ function exchangePanel(p) {
  ${button("handoff", "查看交接内容")}<div id="packet"></div>
  ${(p.external || []).map((r) => `<article>手动导入 · ${r.passed ? "通过" : "有异议"} · ${esc(r.ref)}<pre>${esc(r.note)}</pre></article>`).join("")}</section>`;
 }
-function catalogPage(key) {
-  if (!library) return "正在读取…";
+const localLabels = {
+  flows: "工作流",
+  tasks: "工作记录",
+  sessions: "本机会话",
+  cards: "工具",
+  plans: "自动化",
+  skills: "技能与插件",
+};
+function localRows(group, limit = Infinity, q = "") {
+  return (library?.items || [])
+    .map((x, i) => ({ ...x, i }))
+    .filter(
+      (x) =>
+        (!group || x.group === group) &&
+        (!q || (x.name + " " + x.summary).toLowerCase().includes(q)),
+    )
+    .slice(0, limit);
+}
+function localCards(rows) {
+  return rows
+    .map(
+      (x) =>
+        `<section><div class="line"><strong>${esc(x.name)}</strong>${x.paused ? "已暂停" : x.group === "plans" ? "" : button("select-" + x.i, x.steps ? "按步骤新建" : "带入新项目")}</div><small>${esc(x.summary)}</small>${x.steps ? "<details><summary>查看 " + x.steps.length + " 个步骤</summary>" + x.steps.map((s, i) => "<article>" + (i + 1) + " · " + esc(s.name) + " " + esc(s.purpose) + (x.paused ? "" : button("select-" + x.i + "-" + i, "选用此步")) + "</article>").join("") + "</details>" : ""}</section>`,
+    )
+    .join("");
+}
+function localHome() {
+  if (!library) return "";
+  const links = Object.entries(localLabels)
+    .map(([k, name]) => {
+      const count = localRows(k).length;
+      return count
+        ? '<a class="btn" href="#' + k + '">' + name + " · " + count + "</a>"
+        : "";
+    })
+    .join("");
   return (
-    `<h1>${{ cards: "工具", plans: "自动化", flows: "工作流", tasks: "工作记录" }[key]}</h1><p>正式工作台 · 只读 · ${library.version}。选择所需说明后可在新项目中编辑。不会启动原计划。</p>` +
-    library.items
-      .map((v, i) =>
-        v.group !== key
-          ? ""
-          : `<section><h2>${esc(v.name)}</h2><p>${esc(v.summary)}</p>${(v.steps || []).map((s, j) => `<article>${j + 1}. ${esc(s.name)}　${button("select-" + i + "-" + j, "选用此步")}</article>`).join("")}${key === "plans" ? "" : button("select-" + i, v.steps ? "按整套步骤新建项目" : "带入新项目")}</section>`,
-      )
-      .join("")
+    (links
+      ? '<div class="stack"><h2>本机资料</h2><div class="tools">' +
+        links +
+        "</div></div>"
+      : "") +
+    (library.issues.length
+      ? "<small>" + esc(library.issues.join(" · ")) + "</small>"
+      : "") +
+    '<div class="tools stack">' +
+    localRows("flows")
+      .filter((x) => !x.paused)
+      .map((x) => button("select-" + x.i, "▷ " + esc(x.name)))
+      .join(" ") +
+    "</div>"
+  );
+}
+function catalogPage(key) {
+  return (
+    "<h1>" +
+    localLabels[key] +
+    "</h1><p>本机只读索引 · 带入的是简介或步骤，不含完整会话。发送前请检查。</p>" +
+    localCards(localRows(key))
   );
 }
 async function noteAction(action, p, b) {
@@ -377,6 +426,7 @@ async function noteAction(action, p, b) {
   } else if (action.startsWith("select-")) {
     const [, i, j] = action.split("-"),
       v = library.items[i];
+    if (v.paused) return true;
     selected = [
       v.name,
       v.summary,

@@ -121,7 +121,7 @@ function render() {
         a.hash.slice(1) === (data.projects[key] ? "projects" : key),
       ),
     );
-  $("#classic").hidden = !setup.classic;
+  $("#classic").hidden = !setup.classic && !library?.items.length;
   let html;
   if (q)
     html =
@@ -140,7 +140,8 @@ function render() {
             .includes(q),
         ),
       ) +
-      (data.method.includes(q) ? method() : "");
+      (data.method.includes(q) ? method() : "") +
+      localCards(localRows(null, 60, q));
   else if (Object.hasOwn(data.projects, key)) {
     const current = data.projects[key];
     html =
@@ -155,8 +156,7 @@ function render() {
       exchangePanel(current);
   } else if (key === "memory")
     html = "<h1>长期经验</h1>" + memoryPanel(null) + method();
-  else if (["cards", "plans", "tasks", "flows"].includes(key))
-    html = catalogPage(key);
+  else if (Object.hasOwn(localLabels, key)) html = catalogPage(key);
   else if (key === "connect") html = connections();
   else if (key === "run") html = noteForm(null, false, data.flows?.[row]);
   else if (key === "demo") html = demo(row);
@@ -165,8 +165,11 @@ function render() {
   else if (key === "projects" || key === "history")
     html =
       '<div class="line"><h1>全部项目</h1><a href="#" class="btn">＋ 新建项目</a></div><div class="stack">' +
-      cards(ps) +
-      "</div>";
+      (ps.length ? cards(ps) : "") +
+      "</div>" +
+      localHome() +
+      localCards(localRows("tasks")) +
+      localCards(localRows("sessions", 6));
   else if (key === "flow") html = flowsPage();
   else if (key === "next")
     html = "<h1>沿用目标，选择新材料</h1>" + form(data.projects[row]);
@@ -191,9 +194,15 @@ function render() {
             .join("") +
           "</div>"
         : "") +
+      localHome() +
       (ps.length
         ? '<div class="stack"><div class="line"><h2>继续项目</h2><a href="#projects">全部项目 →</a></div>' +
           cards(recent) +
+          "</div>"
+        : "") +
+      (localRows("sessions", 1).length
+        ? '<div class="stack"><div class="line"><h2>最近会话</h2><a href="#sessions">查看全部 →</a></div>' +
+          localCards(localRows("sessions", 3)) +
           "</div>"
         : "");
   }
@@ -228,8 +237,13 @@ async function load() {
     if (!token) throw Error("请双击「LocalDesk.cmd」打开已授权的本机窗口。");
     if (!setup) setup = await api("engines");
     data = await api("list");
-    if (["cards", "plans", "tasks", "flows"].includes(route()[0]))
-      library = await api("catalog");
+    if (!library) {
+      try {
+        library = await api("catalog");
+      } catch (e) {
+        library = { items: [], issues: ["本机资料未能载入：" + e.message] };
+      }
+    }
     render();
     if (data.projects[route()[0]]?.state === "running" && !$("#search").value)
       timer = setTimeout(load, 1200);

@@ -22,9 +22,9 @@ def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     identity = dict(
         app="LocalDesk",
-        version="1.0.0",
+        version="1.0.1",
         instance=desk.key_for(ROOT),
-        build="release-1",
+        build="release-2",
         token=secrets.token_hex(24),
     )
     info = ROOT / "server.json"
