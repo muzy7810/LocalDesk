@@ -8,11 +8,13 @@ from storage import need, digest, now, encode, atomic
 from projects import Projects, uid, clean, LIVE
 from context_notes import ReadOnlyWorkspace
 import folders
+from library import Library
 
 
 class Hub(Projects):
     def __init__(self, root):
         super().__init__(root)
+        self.library = Library(root)
         self.local_state = {}
         self.remote = {}
         self.scan_lock = threading.Lock()
@@ -154,9 +156,12 @@ class Hub(Projects):
 
     def request(self, b):
         op = b["op"]
+        if op == "shelf" or op.startswith("shelf-"):
+            return self.library.request(b)
         if op == "refresh":
             with self.scan_lock:
                 base = super().refresh()
+                known = set()
                 try:
                     doc, _ = ReadOnlyWorkspace().read()
                     self.items = (
@@ -165,13 +170,21 @@ class Hub(Projects):
                             self.settings["roots"],
                             base["issues"],
                             doc.get("excluded", []),
+                            known,
                         )
                         if self.discover
                         else []
                     )
                 except (ValueError, OSError, KeyError):
                     base["issues"].append("旧工作区不可读，使用当前安装目录")
-                    self.items = inv.skills([], self.settings["roots"], base["issues"])
+                    self.items = (
+                        inv.skills(
+                            [], self.settings["roots"], base["issues"], known=known
+                        )
+                        if self.discover
+                        else []
+                    )
+                self.library.projects = known
                 base["items"] = [
                     x for x in base["items"] if x["group"] in ("sessions", "tasks")
                 ]

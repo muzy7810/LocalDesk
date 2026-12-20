@@ -1,6 +1,6 @@
 """Loopback entry for the Windows desktop workspace."""
 
-import json, secrets, sys, time, webbrowser
+import os, json, secrets, sys, time, webbrowser
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 import desk
@@ -21,9 +21,12 @@ class Preview(desk.Handler):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
-    old = ROOT.parent / "console-v2"
+    old = ROOT.parent / "desk-beta"
+    if not (old / "projects.json").is_file():
+        old = ROOT.parent / "console-v2"
     if (
-        ROOT.name == "desk-beta"
+        ROOT.name == "desk-3"
+        and not os.environ.get("LOCALDESK_HOME")
         and not (ROOT / "projects.json").exists()
         and (old / "projects.json").is_file()
     ):
@@ -31,12 +34,19 @@ def main():
 
         if (old / "results").is_dir():
             shutil.copytree(old / "results", ROOT / "results", dirs_exist_ok=True)
-        atomic(ROOT / "projects.json", (old / "projects.json").read_bytes())
+        for file in (
+            "preferences.json",
+            "connector.py",
+            "connector.json",
+            "projects.json",
+        ):
+            if (old / file).is_file() and not (ROOT / file).exists():
+                atomic(ROOT / file, (old / file).read_bytes())
     identity = dict(
         app="LocalDesk",
-        version="2.0.0-beta.2",
+        version="3.0.0-beta.1",
         instance=desk.key_for(ROOT),
-        build="console-3",
+        build="library-3",
         token=secrets.token_hex(24),
     )
     info = ROOT / "server.json"

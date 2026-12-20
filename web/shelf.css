@@ -1,0 +1,404 @@
+body {
+  grid-template-columns: 196px minmax(0, 1fr);
+  --ink: #202e31;
+  --leaf: #176655;
+  --border: #e4e8e6;
+  --muted: #61716f;
+}
+aside {
+  background: #f4f5f2;
+  padding: 24px 14px;
+}
+.brand {
+  font-weight: 700;
+  color: #183e3b;
+  padding: 2px 11px 30px;
+}
+nav button:last-child {
+  margin-top: 0;
+}
+nav button,
+#foot button {
+  padding: 10px 14px;
+  gap: 13px;
+}
+nav .on {
+  background: #dfeae5;
+  color: #105243;
+}
+nav details {
+  border: 0;
+  padding: 0;
+  margin: 22px 0;
+}
+nav summary {
+  padding: 7px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.divider {
+  border-top: 1px solid #dfe3df;
+  margin: 22px 12px;
+}
+#crumb {
+  font-size: 17px;
+  font-weight: 630;
+  color: #202e31;
+}
+header {
+  height: 72px;
+}
+main {
+  padding: 25px 32px 62px;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(332px, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.lookup {
+  display: flex;
+  align-items: center;
+  background: #f5f6f5;
+  border: 1px solid #eceeec;
+  border-radius: 11px;
+  padding: 0 14px;
+  color: #71827c;
+  gap: 10px;
+}
+.lookup:focus-within {
+  box-shadow: 0 0 0 2px #3b887c66;
+}
+.lookup input {
+  background: none;
+  outline: 0;
+  border: 0;
+  padding: 13px 0;
+  width: 100%;
+  font-size: 15px;
+}
+kbd {
+  font: 12px "Segoe UI";
+  border: 1px solid #dce2df;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff;
+  white-space: nowrap;
+}
+.cats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.cats button {
+  padding: 5px 12px;
+  font-size: 13px;
+  border-radius: 18px;
+}
+.cats .active {
+  background: #233c3b;
+  color: white;
+}
+#listing {
+  margin-top: 14px;
+}
+.toolrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 77px;
+  border: 1px solid transparent;
+  border-bottom-color: #ebeeed;
+  padding: 10px 12px 10px 0;
+}
+.toolrow.chosen {
+  background: #f0f6f3;
+  border: 1px solid #dcebe4;
+  border-radius: 13px;
+}
+.toolname {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  flex: 1;
+  padding: 4px 0 4px 12px;
+}
+.toolname:hover {
+  background: none;
+}
+.toolrow:hover:not(.chosen) {
+  background: #f8f9f8;
+  border-radius: 12px;
+}
+.tooltext {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.tooltext b,
+.tooltext small,
+.mini {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.tooltext b {
+  font-size: 15px;
+  font-weight: 620;
+  color: #1c302e;
+}
+.tooltext em {
+  color: #b87d29;
+  font-style: normal;
+}
+.tooltext small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mini {
+  color: var(--leaf);
+  font-size: 12px;
+  max-width: 112px;
+}
+.mini.warn {
+  color: #ad4a2d;
+}
+.tile {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  display: inline-grid;
+  place-items: center;
+  background: #dceee7;
+  color: #186953;
+}
+.tint1 {
+  background: #e5ecf7;
+  color: #385b92;
+}
+.tint2 {
+  background: #f7e9dc;
+  color: #a1542c;
+}
+.tint3 {
+  background: #f5e4e6;
+  color: #a44455;
+}
+.tint4 {
+  background: #f4eed9;
+  color: #82631a;
+}
+.tint5 {
+  background: #dcedf3;
+  color: #175e78;
+}
+.tint6 {
+  background: #e3edfc;
+  color: #245ca0;
+}
+.toolrow > .soft {
+  padding: 6px 12px;
+  min-width: 72px;
+  color: #245b50;
+  font-size: 13px;
+}
+#inspector {
+  position: sticky;
+  top: 94px;
+  border: 1px solid #e2e7e4;
+  box-shadow: 0 3px 12px #173f3906;
+  border-radius: 16px;
+  padding: 22px;
+  max-height: calc(100vh - 116px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#inspector h1 {
+  font-size: 21px;
+  margin: 14px 0 4px;
+}
+#inspector h3 {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin: 18px 0 6px;
+  font-weight: 600;
+}
+#inspector .stack {
+  margin: 16px 0 12px;
+}
+#inspector p,
+.welcome p,
+.rail p {
+  color: #62736f;
+  line-height: 1.7;
+  margin: 6px 0 15px;
+  overflow-wrap: anywhere;
+}
+#inspector .filename,
+.autom {
+  display: block;
+  text-align: left;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 7px 5px;
+}
+#inspector .docrow .filename {
+  width: auto;
+}
+#inspector .line {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  gap: 6px;
+  white-space: normal;
+}
+#inspector .line strong {
+  flex: 1;
+  min-width: 100px;
+}
+#inspector .line small {
+  font-size: 12px;
+}
+.autom b,
+.autom small {
+  display: block;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.autom b {
+  color: #293c39;
+}
+.install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.welcome {
+  padding: 36px 14px;
+}
+.welcome svg {
+  width: 36px;
+  height: 36px;
+  color: var(--leaf);
+  margin-bottom: 14px;
+}
+iframe {
+  width: 100%;
+  height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+pre.body {
+  white-space: pre-wrap;
+  overflow: auto;
+}
+@media (max-width: 1230px) {
+  .shelf {
+    gap: 18px;
+  }
+  .mini {
+    display: none;
+  }
+  main {
+    padding: 22px;
+  }
+  .toolname {
+    gap: 9px;
+  }
+}
+@media (max-width: 1019px) {
+  .shelf {
+    grid-template-columns: 1fr;
+  }
+  #inspector {
+    position: static;
+    max-height: none;
+    scroll-margin-top: 88px;
+  }
+}
+@media (max-width: 720px) {
+  body {
+    display: block;
+  }
+  aside {
+    height: auto;
+    padding: 8px;
+  }
+  nav details {
+    margin: 0;
+  }
+  nav .divider {
+    display: none;
+  }
+  nav button {
+    padding: 8px 10px;
+  }
+  header {
+    height: 56px;
+    padding: 0 14px;
+  }
+  main {
+    padding: 12px;
+  }
+  #crumb {
+    font-size: 15px;
+  }
+  #inspector {
+    padding: 14px;
+  }
+  .toolrow {
+    gap: 6px;
+    padding-right: 5px;
+  }
+  .tile {
+    width: 32px;
+    height: 34px;
+  }
+  .toolrow > .soft {
+    min-width: 50px;
+    padding: 6px;
+  }
+  .tooltext b {
+    font-size: 14px;
+  }
+  .tooltext small {
+    font-size: 12px;
+  }
+  .cats {
+    gap: 2px;
+  }
+  .cats button {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 720px) {
+  nav {
+    align-items: flex-start;
+  }
+  nav details {
+    flex: none;
+    white-space: nowrap;
+  }
+  nav summary {
+    white-space: nowrap;
+  }
+  nav .mobile-settings {
+    display: flex;
+  }
+}
+@media (min-width: 721px) {
+  nav .mobile-settings {
+    display: none;
+  }
+}

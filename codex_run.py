@@ -156,7 +156,7 @@ def execute(work, prompt, receipt, cancel, search=False):
             "initialize",
             dict(
                 capabilities=dict(experimentalApi=True),
-                clientInfo=dict(name="localdesk", version="2.0.0-beta.2"),
+                clientInfo=dict(name="localdesk", version="3.0.0-beta.1"),
             ),
             1,
         )

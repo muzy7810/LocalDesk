@@ -52,7 +52,7 @@ def definition(path):
     return name, meta.get("display_name") or name, desc, text
 
 
-def skills(roots, extra, issues, excluded=()):
+def skills(roots, extra, issues, excluded=(), known=None):
     items = {}
     seen = set()
     projects = set()
@@ -142,11 +142,23 @@ def skills(roots, extra, issues, excluded=()):
         HOME / "Documents/ChatGPT",
         HOME / "Documents/Codex",
         HOME / "Desktop",
+        HOME / "Projects",
+        HOME / "Documents/Projects",
+        HOME / "Documents/GitHub",
+        HOME / "source/repos",
     ]:
         if base.is_dir():
             projects.update(
                 x for x in base.glob("*") if x.is_dir() and not x.is_junction()
             )
+    if known is not None:
+        known.update(
+            p
+            for p in projects
+            if p != HOME
+            and len(p.drive) == 2
+            and not any(p.is_relative_to(x) for x in excluded)
+        )
     for base in sorted(projects):
         if (
             not base.is_absolute()

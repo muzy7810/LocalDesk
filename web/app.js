@@ -10,7 +10,7 @@ if (key) {
 let db = { flows: [], tasks: [] },
   local = { items: [], issues: [], engines: {} },
   ready = false;
-let route = "home",
+let route = "library",
   id = "",
   filter = "",
   back = "home",
@@ -223,6 +223,10 @@ let focusKey = "",
   linked = null,
   stamp = 0;
 const icons = {
+  library: "M3 6h7l2 2h9v12H3z M5 3h6l2 2h6",
+  starred: "M12 3l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z",
+  discover: "M12 3a9 9 0 1 0 .01 0M16 8l-2 6-6 2 2-6z",
+  recent: "M4 11a8 8 0 1 1 1 6M4 5v6h6M12 7v6l3 2",
   home: "M3 4h18v16H3z M3 10h18M10 10v10",
   tasks: "M9 5h12M9 12h12M9 19h12M3 5l1 1 2-3M3 12l1 1 2-3M3 19l1 1 2-3",
   flows: "M3 3h7v7H3zM14 14h7v7h-7zM6 10v7h8M10 6h7v4",
@@ -234,7 +238,11 @@ function icon(k) {
   return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 }
 const pages = {
-  home: "今天",
+  library: "我的工具",
+  starred: "收藏",
+  recent: "最近使用",
+  discover: "发现项目",
+  home: "运行动态",
   flows: "工作流",
   tasks: "执行记录",
   skills: "技能库",
@@ -267,19 +275,8 @@ const ext = (url, txt) =>
     ? `<a href="${esc(url)}" target="_blank" rel="noreferrer">${txt} ↗</a>`
     : "";
 function header() {
-  const page = route === "detail" ? "tasks" : route;
-  $("nav").innerHTML = Object.entries(pages)
-    .map(
-      ([k, n]) =>
-        `<button data-go="${k}" class="${page === k ? "on" : ""}">${icon(k)} ${n}</button>`,
-    )
-    .join("");
-  $("#crumb").textContent =
-    pages[page] + (route === "detail" ? "  /  任务详情" : "");
-  $("#foot").innerHTML =
-    `<button data-go="agents"><i></i>${esc(db.default || "连接助手")}</button><small>LocalDesk　2.0 Beta 2</small>`;
-  $("#refresh").textContent = scanning ? "读取中…" : "刷新";
-  $("#refresh").disabled = scanning;
+  drawNav();
+  return;
 }
 function allEvents() {
   return [
@@ -659,13 +656,17 @@ function sessions() {
 function agentPage() {
   return (
     heading("连接与设置", btn("重新检测", "refresh", "", "soft")) +
-    `<h3>执行助手</h3>${engines.map((a) => `<div class="line agent"><strong>${a}</strong><small>${esc(local.engines[a] || "未检测到兼容组件")}</small>${a === "WorkBuddy" && a in local.engines ? btn("登录", "login") : ""}${a === db.default ? state("done", "默认助手") : a in local.engines ? btn("设为默认", "default", a, "soft") : ""}</div>`).join("")}<p>使用助手会将任务内容发送至对应平台。${ext("https://github.com/muzy7810/LocalDesk/blob/v2.0.0-beta.2/README.zh-CN.md", "连接说明")}</p>
+    `<h3>执行助手</h3>${engines.map((a) => `<div class="line agent"><strong>${a}</strong><small>${esc(local.engines[a] || "未检测到兼容组件")}</small>${a === "WorkBuddy" && a in local.engines ? btn("登录", "login") : ""}${a === db.default ? state("done", "默认助手") : a in local.engines ? btn("设为默认", "default", a, "soft") : ""}</div>`).join("")}<p>使用助手会将任务内容发送至对应平台。${ext("https://github.com/muzy7810/LocalDesk/blob/v3.0.0-beta.1/README.zh-CN.md", "连接说明")}</p>
  <h3>执行记录来源</h3>${[...machine.sources, ...cloud.sources].map((x) => `<div class="line agent">${esc(x.name)}<small>${esc(x.status)}</small></div>`).join("")}${scanning ? "<p>读取中…</p>" : ""}${problem() ? `<p class="notice">${esc(problem())}</p>` : ""}
  ${db.legacy?.length ? `<details><summary>旧工作流定义 · ${db.legacy.length}</summary>${db.legacy.map((f) => `<details><summary>${esc(f.name)}</summary><ol>${f.steps.map((step) => `<li class="body">${esc(step.text)}</li>`).join("")}</ol></details>`).join("")}</details>` : ""}<h3>额外技能目录</h3>${(local.roots || []).map((p) => `<div class="line agent"><small>${esc(p)}</small>${btn("取消关联", "root", p)}</div>`).join("")}${btn("关联目录", "addRoot", "", "soft")}`
   );
 }
 async function render() {
   header();
+  if (onShelf()) {
+    main.innerHTML = shelfView();
+    return;
+  }
   if (route === "detail") {
     currentTask = await api("detail", { id });
     main.innerHTML = detail(currentTask);
@@ -690,6 +691,9 @@ async function render() {
 async function go(page, k = "") {
   modal.close();
   query = "";
+  shelfSearch = "";
+  shelfFilter = "";
+  selected = "";
   if (page === "detail" && route !== "detail") back = route;
   if (!["detail", "tasks"].includes(page)) {
     filter = "";
@@ -717,6 +721,7 @@ async function refresh() {
     const [a, m] = await Promise.all([api("refresh"), api("inventory")]);
     local = a;
     machine = m;
+    shelf = await api("shelf");
     ready = true;
     await sync();
     await render();
@@ -757,6 +762,7 @@ async function start(args) {
 }
 
 async function action(a, k, b) {
+  if (a.startsWith("lib-")) return shelfAction(a.slice(4), k, b);
   switch (a) {
     case "signal": {
       const { attention, pending, running, current } = signals();
@@ -1079,6 +1085,11 @@ document.addEventListener("change", (e) => {
     e.target.dispatchEvent(new Event("input", { bubbles: true }));
 });
 document.addEventListener("input", (e) => {
+  if (e.target.id === "findTool") {
+    shelfSearch = e.target.value;
+    selected = "";
+    drawList();
+  }
   if (e.target.id === "quickAgent") quickAgent = e.target.value;
   if (e.target.id === "goal") quick = e.target.value;
   if (e.target.id === "source") {
@@ -1103,6 +1114,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   act(async () => {
+    if (e.target.id.startsWith("lib-")) return shelfSubmit(e.target);
     switch (e.target.id) {
       case "quick":
         return start({
@@ -1188,6 +1200,7 @@ async function tick() {
 }
 act(async () => {
   try {
+    shelf = await api("shelf");
     await sync();
     await render();
     await refresh();
@@ -1209,6 +1222,7 @@ setInterval(async () => {
   ) {
     try {
       await readLocal();
+      if (onShelf()) shelf = await api("shelf");
       if (!busy && !modal.open && route !== "detail" && !$("input:focus"))
         await render();
     } catch (e) {

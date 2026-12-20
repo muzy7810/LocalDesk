@@ -261,11 +261,24 @@ def gh(args, timeout=15):
     need(cli, "未检测到 GitHub CLI")
     p = subprocess.run(
         [cli, *args],
-        env=os.environ | {"GH_PROMPT_DISABLED": "1"},
+        env=os.environ | {"GH_PROMPT_DISABLED": "1", "GODEBUG": "http2client=0"},
         capture_output=True,
         timeout=timeout,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+    if (
+        p.returncode
+        and args[0] == "api"
+        and "-X" not in args
+        and b"timeout" in p.stderr.lower()
+    ):
+        p = subprocess.run(
+            [cli, *args],
+            env=os.environ | {"GH_PROMPT_DISABLED": "1", "GODEBUG": "http2client=0"},
+            capture_output=True,
+            timeout=timeout,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
     need(not p.returncode, "GitHub 请求失败，请检查登录、网络和仓库权限")
     return json.loads(p.stdout) if p.stdout.strip() else {}
 

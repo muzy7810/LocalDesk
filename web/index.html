@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LocalDesk</title>
     <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/shelf.css" />
+    <script defer src="/shelf.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body>
@@ -25,13 +27,13 @@
     </aside>
     <div class="workspace">
       <header>
-        <div id="crumb">工作台</div>
+        <div id="crumb">工具库</div>
         <div class="bar">
           <button data-action="refresh" id="refresh">刷新</button
           ><button data-action="quick" class="primary">＋ 新任务</button>
         </div>
       </header>
-      <main><p>正在读取本机工作流…</p></main>
+      <main><p>正在查找你的工具…</p></main>
     </div>
     <dialog></dialog>
     <div id="toast" role="status" hidden></div>

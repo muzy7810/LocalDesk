@@ -54,6 +54,10 @@ for name in (
     "hub.py",
     "schedules.py",
     "buddy.ps1",
+    "library.py",
+    "skills/localdesk-register/SKILL.md",
+    "web/shelf.js",
+    "web/shelf.css",
     "activity.py",
     "background.py",
     "codex_run.py",
@@ -77,7 +81,7 @@ for name in (
     "docs/home.png",
 ):
     dest = target / name
-    dest.parent.mkdir(exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(name, dest)
 print(
     shutil.make_archive(
@@ -91,7 +95,7 @@ from PIL import Image, ImageDraw
 
 icon = Image.new("RGBA", (128, 128))
 pen = ImageDraw.Draw(icon)
-pen.rounded_rectangle((0, 0, 127, 127), radius=30, fill="#126b54")
+pen.rounded_rectangle((0, 0, 127, 127), radius=30, fill="#1b4947")
 pen.line([(34, 30), (34, 93), (97, 93)], fill="white", width=12)
 pen.line([(61, 34), (61, 66), (96, 66)], fill="white", width=12)
 icon.save(
