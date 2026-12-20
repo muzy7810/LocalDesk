@@ -1,0 +1,68 @@
+"""Build the portable Windows x64 release. Run from the source root."""
+
+import hashlib
+import tempfile
+import shutil
+import urllib.request
+import zipfile
+from pathlib import Path
+
+build = Path("build")
+build.mkdir(exist_ok=True)
+target = Path(tempfile.mkdtemp(dir=build)) / "LocalDesk"
+runtime = target / "runtime"
+runtime.mkdir(parents=True, exist_ok=True)
+
+
+def fetch(name, url, expected):
+    path = build / name
+    if not path.exists():
+        urllib.request.urlretrieve(url, path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"Checksum failed: {path}")
+    return zipfile.ZipFile(path)
+
+
+with fetch(
+    "py.zip",
+    "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+    "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+) as python:
+    python.extractall(runtime)
+(runtime / "python314._pth").write_text("python314.zip\n.\n..\n", encoding="ascii")
+with fetch(
+    "win.whl",
+    "https://files.pythonhosted.org/packages/21/82/3bf86d2e2808902013132e1ce905a7da0da53790f3836c64bf44d55e24f3/pywin32-312-cp314-cp314-win_amd64.whl",
+    "a4dd3a848290ef724347b19f301045831d8e802fa4464f491b98b1e0a081432e",
+) as wheel:
+    for mod in (
+        "win32api",
+        "win32security",
+        "win32event",
+        "win32job",
+        "win32process",
+        "win32file",
+    ):
+        (runtime / (mod + ".pyd")).write_bytes(wheel.read("win32/" + mod + ".pyd"))
+    (runtime / "pywintypes314.dll").write_bytes(
+        wheel.read("pywin32_system32/pywintypes314.dll")
+    )
+    (runtime / "pywin32-LICENSE.txt").write_bytes(wheel.read("win32/License.txt"))
+
+for path in Path(".").iterdir():
+    if (
+        path.is_file()
+        and path.name != "build.py"
+        and (
+            path.suffix in (".py", ".ps1", ".cmd", ".md", ".yml")
+            or path.name == "LICENSE"
+        )
+    ):
+        shutil.copyfile(path, target / path.name)
+shutil.copytree("web", target / "web")
+shutil.copytree("docs", target / "docs")
+print(
+    shutil.make_archive(
+        str(build / "LocalDesk-Windows-x64"), "zip", target.parent, "LocalDesk"
+    )
+)

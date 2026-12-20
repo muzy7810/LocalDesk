@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LocalDesk · 工作台</title>
+  <link rel="stylesheet" href="/project.css" />
+  <script defer src="/context.js"></script>
+  <script defer src="/project.js"></script>
+  <body>
+    <header>
+      <a class="brand" href="#" aria-label="LocalDesk 首页"
+        ><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+          <path fill="#aaa8ff" d="M7 2h21l-7 13H0Z" />
+          <path fill="#605ce0" d="M7 10h21l-7 13H0z" />
+          <path fill="#353596" d="M0 15h12l5 5h11l-5 8H0Z" />
+          <path d="M5 22h7" stroke="white" stroke-width="2" /></svg
+        >LocalDesk</a
+      >
+      <nav>
+        <a href="#">首页</a><a href="#projects">项目</a
+        ><a href="#flow">工作流</a>
+        <details id="more">
+          <summary>更多</summary>
+          <div>
+            <a href="#connect">助手设置</a><a href="#memory">长期经验</a>
+            <div id="classic" hidden>
+              <a href="#cards">工具</a><a href="#plans">自动化</a
+              ><a href="#tasks">旧工作记录</a
+              ><a href="/classic">原工作台 · 只读</a>
+            </div>
+          </div>
+        </details>
+      </nav>
+      <input
+        id="search"
+        type="search"
+        placeholder="搜索项目"
+        aria-label="搜索项目"
+      />
+    </header>
+    <main>
+      <div id="error" role="alert"></div>
+      <div id="view">正在打开项目…</div>
+    </main>
+  </body>
+</html>
