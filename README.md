@@ -1,45 +1,29 @@
-# LocalDesk 2 Beta
+# LocalDesk 2 · Beta 2
 
-Run repeatable workflows with AI assistants already on your Windows PC. Pause a task, change the next instruction, or hand a step to another assistant without rebuilding the conversation.
+A local-first Windows console for your existing AI workflows. See what needs a reply, run a saved workflow, inspect results and continue unfinished work in another assistant. The interface is in Simplified Chinese.
 
-[Download Windows x64 Beta](https://github.com/muzy7810/LocalDesk/releases/download/v2.0.0-beta.1/LocalDesk-Windows-x64.zip) · [中文使用说明](README.zh-CN.md) · [Pre-release](https://github.com/muzy7810/LocalDesk/releases/tag/v2.0.0-beta.1) · [Stable 1.0.1](https://github.com/muzy7810/LocalDesk/releases/tag/v1.0.1)
+[Download for Windows x64](https://github.com/muzy7810/LocalDesk/releases/download/v2.0.0-beta.2/LocalDesk-Windows-x64.exe) · [Portable ZIP and checksums](https://github.com/muzy7810/LocalDesk/releases/tag/v2.0.0-beta.2) · [中文说明](README.zh-CN.md) · [Stable release](https://github.com/muzy7810/LocalDesk/releases/tag/v1.0.1)
 
-![LocalDesk dashboard with running, blocked and completed tasks](docs/home.png)
+![Today view with a running plan and meeting notes awaiting input](docs/home.png)
 
-## Start in a minute
+The screenshot shows workflows created and run in a test profile. No sample jobs or personal profiles ship with the app.
 
-Extract the entire ZIP and double-click **LocalDesk.cmd**. Leave its window open while tasks run. The browser UI is in Simplified Chinese. Use one signed-in assistant to start.
+## Start
 
-1. Describe a task and click **开始** or press Ctrl + Enter.
-2. Review the output in **任务**. **定位文件** selects the exported Markdown file in Explorer.
-3. Choose **存为工作流** to reuse a task. Click a workflow name to edit it and **启动** to run it.
+1. Double-click the EXE. It installs under your local application data folder and opens an Edge app window or your browser. This beta is unsigned. Alternatively, extract the ZIP and run LocalDesk.cmd. Python is included.
+2. Open 技能库 to see skills and 定时计划 to review schedules. 连接与设置 shows which sources are unavailable. Discovery alone never starts a workflow.
+3. Choose 新任务 or use a skill. Save repeatable work as a workflow. Each step can use a different assistant. Resume reruns the unfinished step with earlier results. See 执行记录 for output and receipts.
 
-Try a weekly report. Set the first step to total each column of a CSV and the second to summarize changes without guessing. Connect a dedicated folder once. Each new run snapshots up to 20 top-level UTF-8 TXT, MD or CSV files totaling at most 75 KB. No originals are modified.
+## Connections
 
-## What runs
+- Read installed SKILL.md definitions, plugin caches and recent project folders. Add other directories as needed. Matching names keep their source copies. Using a skill sends its instructions to a text assistant. Tools and scripts are separate dependencies.
+- Inspect compatible Codex, DeepSeek Harness and WorkBuddy schedules. Codex and Harness schedules are read-only. WorkBuddy switching is experimental and requires a compatible signed-in desktop window.
+- Control matching Windows scheduled tasks and GitHub Actions in place. GitHub uses your signed-in gh CLI for known workflow repositories or up to 15 owned repositories and 30 recent runs per repository. Manual requests need a compatible trigger and permissions. Starting a native plan can have external effects. A scheduler exit code alone cannot confirm a business outcome.
+- Custom business scripts and ledgers require a private adapter. The app does not execute arbitrary discovered scripts.
+- Text workflows need a signed-in compatible assistant. Use [Codex CLI](https://github.com/openai/codex) on Windows, or see the [connection guide](README.zh-CN.md) for experimental DeepSeek Harness and Tencent CLI support.
 
-- Steps use the default assistant unless specified. A handoff carries the goal, inputs, completed steps, decisions, next actions and user corrections. Each successful workflow can update its own short, editable memory.
-- Pause interrupts the active step. Resume retries that step with its original inputs, including after a restart. Remote requests may still incur charges. You can also append instructions to a completed task.
-- This beta handles text workflows and opt-in Codex web research. It does not operate desktop interfaces, run arbitrary scripts, publish content or execute imported schedules. Older workflows requiring such actions may need edits.
-- Assistant integrations use native clients. [Codex CLI](https://github.com/openai/codex) requires a discoverable Windows executable and `codex login`. The Codex web option requires search access. [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) requires a compatible desktop installation at its default path. WorkBuddy uses Node.js and a separate Tencent CLI login. See [setup](README.zh-CN.md) for the tested package and install command. Both third-party integrations are experimental.
+## Data and development
 
-## Data and consent
+The UI connects to loopback. LocalDesk stores inputs, results, workflow notes and handoffs in plain text under Documents/LocalDesk-Private/desk-beta. Beta 1 projects and results are copied on first use. Discovery reads local indexes and can query GitHub. Set LOCALDESK_NO_IMPORT=1 before starting to disable discovery. Task inputs, skill instructions and prior results can be sent to each selected provider and incur costs. A folder grant can include future TXT, MD and CSV files. Keep secrets out of inputs. The app is not a system sandbox.
 
-The browser connects to loopback. The default local store is `~/Documents/LocalDesk-Private/console-v2`. This folder contains plaintext inputs, answers, workflow memory and local access information. Keep it private. Back up the folder with the server stopped. Archiving preserves the task.
-
-Startup reads available local indexes and imports old workflow definitions without modifying the originals. Set `LOCALDESK_NO_IMPORT=1` before launch to disable discovery. Existing imports remain. Local records can include assistant titles and skill descriptions. Selecting a session can retrieve a recent Codex answer, a WorkBuddy assistant message, or a DeepSeek turn summary, up to 5,000 characters.
-
-Models may run in the cloud. Running a workflow shares its instructions, context, memory and previous outputs with the selected providers. Optional approval for a dedicated folder includes **future files** under the same arrangement. Editing and saving the workflow resets that approval. Only use content you can share. Masking is partial. Use web search only for public information. Windows access controls restrict assistant access to the console store. They do not isolate the entire PC or override provider logging policies.
-
-## Development
-
-Use Windows x64, Python 3.12+ and pywin32. The portable build verifies hashes for the embedded Python and pywin32 downloads.
-
-```powershell
-python -m pip install -r requirements.txt
-python -B -m unittest discover -s tests
-python -B preview.py
-python build.py
-```
-
-[MIT](LICENSE) covers LocalDesk. Portable distributions include Python and pywin32 licenses under runtime. Assistant services have their own terms.
+For source builds use Windows x64, Python 3.12+, pywin32, Pillow and the .NET Framework C# compiler. Run `python -m unittest discover -s tests` and `python build.py`. The builder verifies pinned runtime downloads. [MIT](LICENSE) covers LocalDesk. Runtime licenses ship inside the package.

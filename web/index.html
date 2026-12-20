@@ -3,24 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LocalDesk · 工作台</title>
+    <title>LocalDesk</title>
     <link rel="stylesheet" href="/app.css" />
     <script defer src="/app.js"></script>
   </head>
   <body>
-    <header>
-      <div class="wrap">
-        <button data-go="home" class="brand"><i></i>LocalDesk</button>
-        <nav>
-          <button data-go="home">总览</button
-          ><button data-go="flows">工作流</button
-          ><button data-go="tasks">任务</button
-          ><button data-go="local">本机记录</button>
-        </nav>
-        <button id="agents" data-go="agents">助手</button>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="28" height="28">
+          <rect x="0" y="0" width="32" height="32" fill="#126b54" rx="8" />
+          <path
+            fill="none"
+            stroke="white"
+            stroke-width="3"
+            d="M9 8v15h15M15 9v8h9"
+          /></svg
+        >LocalDesk
       </div>
-    </header>
-    <main class="wrap"><p>正在打开工作台…</p></main>
+      <nav></nav>
+      <div id="foot"></div>
+    </aside>
+    <div class="workspace">
+      <header>
+        <div id="crumb">工作台</div>
+        <div class="bar">
+          <button data-action="refresh" id="refresh">刷新</button
+          ><button data-action="quick" class="primary">＋ 新任务</button>
+        </div>
+      </header>
+      <main><p>正在读取本机工作流…</p></main>
+    </div>
     <dialog></dialog>
     <div id="toast" role="status" hidden></div>
   </body>

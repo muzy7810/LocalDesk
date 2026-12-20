@@ -50,6 +50,10 @@ with fetch(
     (runtime / "pywin32-LICENSE.txt").write_bytes(wheel.read("win32/License.txt"))
 
 for name in (
+    "inventory.py",
+    "hub.py",
+    "schedules.py",
+    "buddy.ps1",
     "activity.py",
     "background.py",
     "codex_run.py",
@@ -79,4 +83,45 @@ print(
     shutil.make_archive(
         str(build / "LocalDesk-Windows-x64"), "zip", target.parent, "LocalDesk"
     )
+)
+# Build a self-extracting, per-user Windows launcher using the system .NET Framework compiler.
+import subprocess
+import os
+from PIL import Image, ImageDraw
+
+icon = Image.new("RGBA", (128, 128))
+pen = ImageDraw.Draw(icon)
+pen.rounded_rectangle((0, 0, 127, 127), radius=30, fill="#126b54")
+pen.line([(34, 30), (34, 93), (97, 93)], fill="white", width=12)
+pen.line([(61, 34), (61, 66), (96, 66)], fill="white", width=12)
+icon.save(
+    build / "app.ico",
+    sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128)],
+)
+compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+subprocess.run(
+    [
+        str(compiler),
+        "/nologo",
+        "/target:winexe",
+        "/platform:x64",
+        "/win32icon:build/app.ico",
+        "/out:build/LocalDesk-Windows-x64.exe",
+        "/resource:build/LocalDesk-Windows-x64.zip,payload",
+        "/r:System.IO.Compression.dll",
+        "/r:System.IO.Compression.FileSystem.dll",
+        "/r:Microsoft.CSharp.dll",
+        "Launcher.cs",
+    ],
+    check=True,
+)
+(build / "SHA256SUMS.txt").write_text(
+    "".join(
+        hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name + "\n"
+        for p in (
+            build / "LocalDesk-Windows-x64.exe",
+            build / "LocalDesk-Windows-x64.zip",
+        )
+    ),
+    encoding="ascii",
 )

@@ -138,7 +138,7 @@ class Feedback(unittest.TestCase):
     def test_restart_resume_only_pending_step(self, second, first):
         f = self.flow()
         b = dict(flow=f["id"], rev=1, request="one")
-        k = self.call("start", proof=self.call("start", **b)["proof"], **b)["id"]
+        k = self.call("start", **b)["id"]
         t = self.finish(k)
         self.assertEqual(t["state"], "error")
         self.app.db["tasks"][k]["state"] = "running"
@@ -148,7 +148,7 @@ class Feedback(unittest.TestCase):
         t = self.call("detail", id=k)
         self.assertEqual(t["state"], "paused")
         b = dict(id=k, rev=t["rev"], agent="Codex", request="two")
-        self.call("continue", proof=self.call("continue", **b)["proof"], **b)
+        self.call("continue", **b)
         t = self.finish(k)
         self.assertEqual(len(t["done"]), 2)
         self.assertIn("part one", first.call_args.args[1])

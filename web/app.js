@@ -28,13 +28,6 @@ const names = {
   error: "需处理",
   done: "已完成",
 };
-const groups = {
-  sessions: "对话",
-  tasks: "旧任务",
-  plans: "计划",
-  skills: "技能",
-  cards: "卡片",
-};
 const engines = ["Codex", "DeepSeek", "WorkBuddy"];
 const esc = (x) =>
   String(x ?? "").replace(
@@ -49,21 +42,6 @@ const task = (k) => db.tasks.find((x) => x.id === k);
 const ref = (x) => ({ id: x.id, rev: x.rev });
 const live = (t) => ["running", "pausing"].includes(t.state);
 const today = () => new Date().toLocaleDateString("sv-SE");
-function match(t, k) {
-  if (k === "archive") return !!t.archived;
-  if (t.archived) return false;
-  return (
-    !k ||
-    (k === "live"
-      ? live(t)
-      : k === "attention"
-        ? ["error", "waiting"].includes(t.state)
-        : k === "today"
-          ? t.state === "done" && t.updated.slice(0, 10) === today()
-          : t.state === k)
-  );
-}
-const count = (k) => db.tasks.filter((t) => match(t, k)).length;
 function say(s) {
   clearTimeout(timer);
   const box = $("#toast");
@@ -129,106 +107,6 @@ function options(selected = "", auto = true) {
 function heading(title, action = "") {
   return `<div class="head"><h1>${esc(title)}</h1>${action}</div>`;
 }
-function flowList(limit) {
-  const rows = [...db.flows]
-    .sort((a, b) => a.paused - b.paused)
-    .slice(0, limit);
-  return (
-    rows
-      .map((f) => {
-        let t = db.tasks.find((t) => t.flow === f.id && live(t));
-        return `<div class="row"><button class="info" title="编辑工作流" data-action="edit" data-id="${f.id}"><strong>${esc(f.name)}</strong><small>${f.paused ? "已停用" : f.steps.length + " 步 · " + esc([...new Set(f.steps.map((s) => s.agent || db.default || "待连接"))].join("、"))}${f.folder ? " · 自动读取文件夹" : ""}</small></button>${t ? btn("查看进度", "detail", t.id, "soft") : f.paused ? btn("启用", "toggle", f.id, "soft") : btn("▶　启动", "start", f.id, "soft")}</div>`;
-      })
-      .join("") ||
-    `<div class="empty">把常做的事保存下来，下次一键启动。<p>${primary("新建工作流", "new")}</p></div>`
-  );
-}
-function taskList(k, limit) {
-  const items = db.tasks.filter((t) => match(t, k));
-  if (limit) items.sort((a, b) => priority(a) - priority(b));
-  return (
-    items
-      .slice(0, limit)
-      .map(
-        (t) =>
-          `<div class="row"><button class="info" data-action="detail" data-id="${t.id}"><strong>${esc(t.name)}</strong><small>${esc(t.agent)} · ${t.state === "done" ? (t.updated.slice(0, 10) === today() ? t.updated.slice(11, 16) : t.updated.slice(5, 10)) : "第 " + (t.index + 1) + "/" + t.total + " 步 · " + esc(t.message || t.step)}</small></button><button class="status ${t.state}" data-id="${t.id}" data-action="detail">${names[t.state]}</button>${limit ? "" : t.state === "running" ? btn("暂停", "pause", t.id) : !t.archived && t.state === "paused" ? btn("继续", "resume", t.id, "soft") : ""}</div>`,
-      )
-      .join("") ||
-    empty(k ? "这里暂时没有任务" : "开始任务后，可以在这里查看进度和结果。")
-  );
-}
-function priority(t) {
-  return match(t, "attention") ? 0 : live(t) ? 1 : 2;
-}
-const filters = {
-  "": "全部",
-  live: "运行中",
-  attention: "待处理",
-  today: "今日完成",
-  paused: "已暂停",
-  done: "已完成",
-  archive: "已归档",
-};
-function dashboard() {
-  return `<section class="metrics">${["live", "attention", "today"].map((k) => `<button data-action="filter" data-id="${k}"><i class="${k}"></i>${filters[k]}<b>${count(k)}</b></button>`).join("")}</section>
- <div class="columns"><section><div class="head"><h2>工作流</h2>${db.flows.length ? btn("＋ 新建", "new") : ""}</div><div class="panel">${flowList(5)}</div>${db.flows.length > 5 ? '<button data-go="flows">全部工作流 →</button>' : ""}</section>
- <section><div class="head"><h2>最近任务</h2><button data-go="tasks">全部 →</button></div><div class="panel">${taskList("", 5)}</div></section></div>`;
-}
-function taskPage() {
-  return (
-    heading("任务") +
-    `<div class="tabs">${Object.entries(filters)
-      .map(([k, v]) =>
-        btn(v + " " + count(k), "filter", k, k === filter ? "on" : ""),
-      )
-      .join("")}</div><div class="panel">${taskList(filter)}</div>`
-  );
-}
-function localList() {
-  const items = local.items.filter(
-    (x) =>
-      (!group || x.group === group) &&
-      (x.name + " " + x.summary).toLowerCase().includes(query.toLowerCase()),
-  );
-  return (
-    items
-      .map(
-        (x) =>
-          `<div class="row"><button class="info" data-action="record" data-id="${local.items.indexOf(x)}"><strong>${esc(x.name)}</strong><small>${groups[x.group]} · ${esc(x.summary)}</small></button></div>`,
-      )
-      .join("") || empty(query ? "没有找到匹配记录" : "没有可读取的本机记录")
-  );
-}
-function localPage() {
-  return (
-    heading("本机记录", btn("重新读取", "refresh", "", "soft")) +
-    `<input type="search" id="search" placeholder="搜索对话、任务和技能" aria-label="搜索记录" value="${esc(query)}"><div class="tabs">${Object.entries(
-      { "": "全部", ...groups },
-    )
-      .map(([k, v]) =>
-        btn(
-          v + " " + local.items.filter((x) => !k || x.group === k).length,
-          "group",
-          k,
-          k === group ? "on" : "",
-        ),
-      )
-      .join(
-        "",
-      )}</div>${local.issues.length ? `<details><summary>部分记录未能读取</summary><p>${esc(local.issues.join(" · "))}</p></details>` : ""}<div id="records" class="panel">${localList()}</div>`
-  );
-}
-function agentPage() {
-  const guide = {
-    Codex: "安装 Codex CLI，完成登录",
-    DeepSeek: "安装并登录 DeepSeek Harness 桌面版",
-    WorkBuddy: "安装 WorkBuddy 后台组件",
-  };
-  return (
-    heading("助手", btn("重新检测", "refresh", "", "soft")) +
-    `<div class="panel">${engines.map((a) => `<div class="row"><div class="info"><strong>${a}</strong><small>${esc(local.engines[a] || guide[a])}</small></div>${a === "WorkBuddy" && a in local.engines ? btn("登录", "login") : ""}${db.default === a ? "<span class='status done'>默认助手</span>" : a in local.engines ? btn("设为默认", "default", a, "soft") : ""}</div>`).join("")}</div><p>任务使用对应平台的账号与额度。选择「Codex 联网」可检索公开资料。</p><details><summary>如何连接</summary><p>先在对应平台完成登录，再点「重新检测」。</p><a href="https://github.com/muzy7810/LocalDesk/blob/v2.0.0-beta.1/README.zh-CN.md" target="_blank" rel="noreferrer">查看安装方式 ↗</a></details>`
-  );
-}
 function format(text) {
   const lines = text.split("\n"),
     out = [];
@@ -282,13 +160,13 @@ function detail(t) {
     done = t.state === "done",
     current = t.steps[i],
     running = live(t);
-  return `<article>${btn("← 返回", "back")}${heading(t.name, t.state === "running" ? btn("暂停", "pause", t.id, "soft") : "")}
+  return `<article>${btn("← 返回", "back")}${heading(t.name, t.state === "running" && (!t.native || t.native.interruptible) ? btn("暂停", "pause", t.id, "soft") : "")}
  <p><span class="status ${t.state}">${names[t.state]}</span>　${esc(t.agent)} · ${i}/${t.steps.length} 步完成</p>
  ${t.message ? `<p class="notice">${esc(t.message)}</p>` : ""}
- ${current ? `<section class="panel pad"><b>第 ${i + 1} 步</b>${running ? `<p class="body">${esc(current.text)}</p>` : `<textarea id="edit" rows="2" aria-label="当前步骤" maxlength="4000">${esc(current.text)}</textarea>`}</section>` : ""}
+ ${current ? `<section class="panel pad"><b>第 ${i + 1} 步</b>${running || t.native ? `<p class="body">${esc(current.text)}</p>` : `<textarea id="edit" rows="2" aria-label="当前步骤" maxlength="4000">${esc(current.text)}</textarea>`}</section>` : ""}
  ${done ? `<section class="panel pad"><div class="head"><h2>结果</h2>${t.file ? btn("定位文件", "open", t.id, "soft") : ""}</div><div class="body result">${format(t.done.at(-1).result)}</div></section>` : ""}
- ${!running && !t.archived ? `<form id="continue" class="compose"><textarea id="note" aria-label="补充要求" rows="2" maxlength="4000" placeholder="${done ? "接下来还要做什么？" : "补充要求（可选）"}" ${done ? "required" : ""}></textarea><div class="head"><select title="更换本步助手" aria-label="执行助手" id="nextAgent"><option value="">${done ? "沿用 " + esc(t.agent) : "沿用原安排"}</option>${options("", false)}</select><button class="primary">${t.state === "error" ? "重试" : "继续"}</button></div></form>` : ""}
- ${!t.flow ? btn("存为工作流", "convert", t.id) : ""} ${!running ? btn(t.archived ? "恢复任务" : "归档任务", "archive", t.id) : ""}
+ ${!running && !t.archived && (!t.native || t.done.length) ? `<form id="continue" class="compose"><textarea id="note" aria-label="补充要求" rows="2" maxlength="4000" placeholder="${done ? "接下来还要做什么？" : "补充要求（可选）"}" ${done ? "required" : ""}></textarea><div class="head"><select title="更换本步助手" aria-label="执行助手" id="nextAgent"><option value="">${done ? "沿用 " + esc(t.native && t.done.length === 1 ? db.default : t.agent) : "沿用原安排"}</option>${options("", false)}</select><button class="primary">${t.state === "error" ? "重试" : "继续"}</button></div></form>` : ""}
+ ${!t.flow && !t.native && !t.skill ? btn("存为工作流", "convert", t.id) : ""} ${t.native ? btn("所属工作流", "inspect", t.native.group) : ""} ${!running ? btn(t.archived ? "恢复任务" : "归档任务", "archive", t.id) : ""}
  <h2>执行记录</h2>${t.steps.map((s, n) => `<details><summary>${n < i ? "✓" : n + 1 + "."}　${esc(s.agent)} · ${esc(s.text.slice(0, 55))}</summary><div class="body">${esc([s.text, t.done[n]?.result, t.done[n]?.decision, t.done[n]?.next].filter(Boolean).join("\n\n"))}</div></details>`).join("")}
  ${t.notes.length || t.memory || Object.keys(t.input).length || t.goal !== t.name ? `<details><summary>任务背景</summary><div class="body">${esc([t.goal, ...t.notes, t.memory, ...Object.entries(t.input).flat()].filter(Boolean).join("\n\n"))}</div></details>` : ""}</article>`;
 }
@@ -296,17 +174,495 @@ let currentTask,
   quick = "",
   editing = null,
   quickAgent = "";
+function show(html) {
+  modal.innerHTML = `<div class="inner">${html}<p class="alert" role="alert"></p></div>`;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+const close = btn("取消", "close");
+function step(s = { text: "", agent: "" }) {
+  const copies = (local.skills || []).flatMap((x) =>
+    x.copies
+      .filter(
+        (c) =>
+          !c.disabled &&
+          (["个人", "项目"].includes(c.kind) ||
+            c.id === s.skill ||
+            local.favorites.includes(x.id)),
+      )
+      .map((c) => [x, c]),
+  );
+  const opts = copies
+    .map(
+      ([x, c]) =>
+        `<option value="${c.id}" ${s.skill === c.id ? "selected" : ""}>${esc(x.name)} · ${esc(c.host)}</option>`,
+    )
+    .join("");
+  const missing = s.skill && !copies.some(([, c]) => c.id === s.skill);
+  return `<div class="step"><select class="method" aria-label="引用技能原文"><option value="">不引用技能</option>${missing ? `<option selected value="${esc(s.skill)}">原技能不可用，请重新选择</option>` : ""}${opts}</select><textarea rows="2" aria-label="步骤要求" placeholder="这一步做什么？" maxlength="4000" required>${esc(s.text)}</textarea><div class="head"><select aria-label="这一步的助手">${options(s.agent)}</select><span>${btn("上移", "up")}${btn("下移", "down")}${btn("删除", "drop")}</span></div></div>`;
+}
+function editor(f = {}, existing = false) {
+  editing = existing ? f : null;
+  show(`<form id="editor">${heading(existing ? "编辑工作流" : "新建工作流", existing ? btn(f.paused ? "启用" : "停用", "toggle", f.id) : "")}
+ <label>名称<input id="name" required maxlength="80" value="${esc(f.name)}" placeholder="例如，每周进度汇总"></label>
+ <div id="steps">${(f.steps || [{}]).map((s) => step({ text: s.text || "", agent: s.agent || "", skill: s.skill })).join("")}</div>
+ ${btn("＋ 添加步骤", "add")}<details ${f.folder ? "open" : ""}><summary>自动读取文件夹${f.folder ? " · 已设置" : ""}</summary><div class="head"><input id="folder" aria-label="工作文件夹" placeholder="选择专用文件夹" value="${esc(f.folder)}">${btn("选择", "folder")}${btn("清除", "clear")}</div><small>每次启动读取此目录中的 TXT、MD、CSV，最多 20 份，共 75 KB。</small></details>
+ <details><summary>目标和经验</summary><label>整体目标<textarea maxlength="4000" id="purpose" placeholder="默认使用工作流名称">${esc(f.goal === f.name ? "" : f.goal)}</textarea></label><label>下次沿用的做法<textarea id="memory" rows="4" maxlength="600" placeholder="完成任务后由助手更新，可在这里修改或清空">${esc(f.memory)}</textarea></label></details>
+ <footer>${existing ? btn("移除", "remove", f.id, "danger") : ""}${close}<button class="primary">保存</button></footer></form>`);
+}
+let machine = { plans: [], events: [], groups: [], issues: [], sources: [] },
+  cloud = { ...machine },
+  scanning = true;
+let focusKey = "",
+  scope = "",
+  skillFilter = "",
+  historyFilter = "",
+  chosen = null,
+  designated = null,
+  inspected = null,
+  linked = null,
+  stamp = 0;
+const icons = {
+  home: "M3 4h18v16H3z M3 10h18M10 10v10",
+  tasks: "M9 5h12M9 12h12M9 19h12M3 5l1 1 2-3M3 12l1 1 2-3M3 19l1 1 2-3",
+  flows: "M3 3h7v7H3zM14 14h7v7h-7zM6 10v7h8M10 6h7v4",
+  skills: "M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
+  plans: "M12 3a9 9 0 1 0 .01 0M12 7v6l4 2",
+  agents: "M5 4v16M19 4v16M12 4v16M3 8h4M10 16h4M17 10h4",
+};
+function icon(k) {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+}
+const pages = {
+  home: "今天",
+  flows: "工作流",
+  tasks: "执行记录",
+  skills: "技能库",
+  plans: "定时计划",
+  agents: "连接与设置",
+};
+const plans = () => [...machine.plans, ...cloud.plans];
+const sched = (k) => plans().find((x) => x.id === k);
+const related = (g, p) =>
+  g.plans.some((k) => [p.key, p.name, p.path?.split("/").pop()].includes(k));
+const byGroup = (k) => machine.groups.find((g) => g.id === k);
+const opById = (k) =>
+  machine.groups.flatMap((g) => g.actions).find((a) => a.id === k);
+const skill = (k) => local.skills?.find((x) => x.id === k || x.name === k);
+const sid = (k) =>
+  local.skills.flatMap((x) => x.copies).find((c) => c.id === k);
+const eventById = (k) =>
+  [...machine.events, ...cloud.events].find((x) => x.id === k);
+const labels = { ...names, unknown: "有记录", paused: "已暂停" };
+const timeOf = (t) =>
+  t
+    ? (String(t).slice(0, 10) === today() ? "今天" : t.slice(0, 10)) +
+      " " +
+      t.slice(11, 16)
+    : "时间未知";
+const state = (v, s) =>
+  `<span class="status ${v}">${esc(s || labels[v] || v)}</span>`;
+const ext = (url, txt) =>
+  /^https:\/\/github\.com\//.test(url || "")
+    ? `<a href="${esc(url)}" target="_blank" rel="noreferrer">${txt} ↗</a>`
+    : "";
 function header() {
-  document
-    .querySelectorAll("nav button")
-    .forEach((b) =>
-      b.classList.toggle(
-        "on",
-        b.dataset.go === (route === "detail" ? "tasks" : route),
-      ),
+  const page = route === "detail" ? "tasks" : route;
+  $("nav").innerHTML = Object.entries(pages)
+    .map(
+      ([k, n]) =>
+        `<button data-go="${k}" class="${page === k ? "on" : ""}">${icon(k)} ${n}</button>`,
+    )
+    .join("");
+  $("#crumb").textContent =
+    pages[page] + (route === "detail" ? "  /  任务详情" : "");
+  $("#foot").innerHTML =
+    `<button data-go="agents"><i></i>${esc(db.default || "连接助手")}</button><small>LocalDesk　2.0 Beta 2</small>`;
+  $("#refresh").textContent = scanning ? "读取中…" : "刷新";
+  $("#refresh").disabled = scanning;
+}
+function allEvents() {
+  return [
+    ...db.tasks.map((t) => ({
+      ...t,
+      time: t.updated,
+      source: t.agent,
+      local: true,
+      group: t.native?.group,
+    })),
+    ...machine.events,
+    ...cloud.events,
+  ].sort((a, b) => String(b.time).localeCompare(String(a.time)));
+}
+function eventRow(e) {
+  return `<button class="line event" data-action="${e.local ? "detail" : "event"}" data-id="${e.id}">${state(e.state)}<span class="truncate">${esc(e.name)}${e.local && live(e) ? " · " + (e.index + 1) + "/" + e.total : ""}</span><small>${esc(e.source)}</small><time>${esc(timeOf(e.time))}</time></button>`;
+}
+function historyList() {
+  const rows = allEvents().filter(
+    (e) =>
+      !!e.archived === (filter === "archive") &&
+      (!scope || e.source === scope) &&
+      (!historyFilter ||
+        e.group === historyFilter ||
+        e.plan === historyFilter ||
+        (e.plan &&
+          sched(e.plan) &&
+          byGroup(historyFilter) &&
+          related(byGroup(historyFilter), sched(e.plan)))) &&
+      (!filter ||
+        filter === "archive" ||
+        (filter === "today"
+          ? e.time.slice(0, 10) === today()
+          : filter === "attention"
+            ? ["waiting", "error"].includes(e.state)
+            : filter === e.state)) &&
+      (!query ||
+        [e.name, e.source, e.body]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase())),
+  );
+  return (
+    rows.map(eventRow).join("") ||
+    empty(
+      scanning
+        ? "正在读取…"
+        : rows.length === 0 && allEvents().length
+          ? "没有匹配的记录"
+          : problem()
+            ? "部分来源不可用，请查看连接状态"
+            : "已接入的来源暂无运行记录",
+    )
+  );
+}
+function findBox(placeholder) {
+  return `<input type="search" id="search" aria-label="${placeholder}" value="${esc(query)}" placeholder="${placeholder}">`;
+}
+function tabs(choices, a, current) {
+  return `<div class="tabs">${Object.entries(choices)
+    .map(([k, n]) => btn(n, a, k, current === k ? "on" : ""))
+    .join("")}</div>`;
+}
+function taskPage() {
+  const sources = [...new Set(allEvents().map((e) => e.source))];
+  return (
+    heading("执行记录", findBox("搜索任务、岗位或结果")) +
+    `<div class="toolbar">${tabs({ "": "全部", today: "今天", running: "运行中", attention: "待处理与失败", done: "已完成", paused: "已暂停", archive: "已归档" }, "filter", filter)}<select id="source" aria-label="来源"><option value="">全部来源</option>${sources.map((s) => `<option ${s === scope ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div>${historyFilter ? btn("取消流程筛选 ×", "allHistory", "", "soft") : ""}<div id="records">${historyList()}</div>`
+  );
+}
+function planLine(p) {
+  const last = allEvents().find((e) => e.plan === p.id);
+  return `<button class="line plan" data-action="plan" data-id="${p.id}"><span class="truncate">${esc(p.name)}<small>${esc(p.source)}　${esc(p.schedule)}</small></span>${last ? state(last.state, last.state === "done" ? "最近完成" : null) : "<small>暂无回执</small>"}${state(p.status === "ACTIVE" ? "done" : "paused", p.status === "ACTIVE" ? "启用中" : p.status === "PAUSED" ? "已暂停" : p.status)}<span>›</span></button>`;
+}
+function planDetail(p) {
+  const active = p.status === "ACTIVE";
+  const group = machine.groups.find((g) => related(g, p));
+  const events = allEvents().filter((e) => e.plan === p.id);
+  show(
+    heading(p.name, close) +
+      `<p>${esc(p.source)} · ${esc(p.schedule)} · ${active ? "已启用" : p.status === "PAUSED" ? "已暂停" : esc(p.status)}</p>
+ ${p.next ? "<p>下次 " + esc(timeOf(p.next)) + "</p>" : ""}
+ <div class="bar">${p.control ? btn(active ? "暂停计划" : "启用计划", "switch", p.id, "soft") : "<small>本机仅能读取，开关由原应用管理</small>"}${active && p.control && ((p.source === "Windows" && !group) || p.manual) ? btn("运行一次", "dispatch", p.id, "soft") : ""}${ext(p.url, "查看原计划")}${group ? btn("查看工作流", "inspect", group.id) : ""}</div>
+ ${p.description ? `<details><summary>原计划内容</summary><div class="body">${esc(p.description)}</div></details>` : ""}
+ <h3>最近记录</h3>${events.slice(0, 6).map(eventRow).join("") || empty("来源没有返回执行记录")}${events.length > 6 ? btn("全部记录", "history", p.id) : ""}`,
+  );
+}
+function eventDetail(e) {
+  show(
+    heading(e.name, close) +
+      `<p>${esc(e.source)} · ${esc(timeOf(e.time))}　${state(e.state)}</p><div class="body preview">${esc(e.body)}</div><footer>${ext(e.url, "查看运行")}${e.file ? btn("打开文件", "asset", e.id) : ""}${e.plan && sched(e.plan) ? btn("原计划", "plan", e.plan) : ""}${e.group ? btn("所属工作流", "inspect", e.group) : ""}${e.body ? primary("用助手接着做", "extend", e.id) : ""}</footer>`,
+  );
+}
+function problem() {
+  return [
+    ...new Set([...local.issues, ...machine.issues, ...cloud.issues]),
+  ].join(" · ");
+}
+function groupRow(g) {
+  const active = db.tasks.find((t) => t.native?.group === g.id && live(t));
+  const linkedPlans = plans().filter(
+    (p) => related(g, p) && p.status === "ACTIVE",
+  );
+  const label = active
+    ? "运行中"
+    : g.status || linkedPlans[0]?.schedule || "手动";
+  const cmd = g.actions[0];
+  return `<div class="line work ${focusKey === g.id ? "picked" : ""}"><button class="info" data-action="inspect" data-id="${g.id}"><strong>${esc(g.name)}</strong><small>${esc(g.summary)}</small></button>
+ ${state(active ? "running" : g.status === "待选岗位" ? "waiting" : linkedPlans.length ? "done" : "quiet", label)}
+ ${active ? btn("查看进度", "detail", active.id, "soft") : cmd ? btn(cmd.label, "native", cmd.id, "run") : btn(g.choices?.[0]?.title || "查看", "choice", g.id, "run")}</div>`;
+}
+function groupDetail(g) {
+  const connected = plans().filter((p) => related(g, p));
+  const associated = allEvents().filter(
+    (e) => e.group === g.id || connected.some((p) => p.id === e.plan),
+  );
+  return `<div class="sidehead"><h2>${esc(g.name)}</h2>${btn("×", "dismiss", "", "x")}</div><small>${esc(g.summary)}</small>
+ <div class="stack">${g.actions
+   .filter((a) => !a.warning || a.interruptible)
+   .map((a, i) => btn(a.label, "native", a.id, i ? "soft" : "primary"))
+   .join(
+     "",
+   )}${(g.choices || []).map((c, i) => btn(c.title, "choice", g.id + "|" + i, i ? "soft" : "primary")).join("")}</div>
+ ${
+   g.actions.some((a) => a.warning && !a.interruptible)
+     ? `<details><summary>管理与提交</summary><div class="stack">${g.actions
+         .filter((a) => a.warning && !a.interruptible)
+         .map((a) => btn(a.label, "native", a.id, "soft"))
+         .join("")}</div></details>`
+     : ""
+ }<ol>${g.steps.map((x) => "<li>" + esc(x) + "</li>").join("")}</ol>
+ ${g.files.length ? `<h3>成果与文件 · ${g.files.length}</h3>${g.files.slice(0, 3).map(fileBtn).join("")}${g.files.length > 3 ? "<details><summary>其余 " + (g.files.length - 3) + " 份</summary>" + g.files.slice(3).map(fileBtn).join("") + "</details>" : ""}` : ""}
+ ${connected.length ? "<h3>相关计划</h3>" + connected.map(planLine).join("") : ""}
+ <h3>关联技能</h3><div class="stack">${g.skills.map((n) => (skill(n) ? btn(n, "skill", skill(n).id, "tag") : "")).join("")}</div>
+ ${associated.length ? "<h3>最近执行</h3>" + associated.slice(0, 3).map(eventRow).join("") + btn("查看记录 →", "history", g.id) : ""}`;
+}
+const fileBtn = (f) =>
+  `<div class="docrow">${btn("↗  " + f.name, "asset", f.id, "filename")}${f.follow ? btn(f.follow.name, "follow", f.id, "tag") : ""}</div>`;
+function custom(f) {
+  const running = db.tasks.find((t) => live(t) && t.flow === f.id);
+  return `<div class="line work"><button class="info" data-action="edit" data-id="${f.id}"><strong>${esc(f.name)}</strong><small>${f.steps.length} 步 · ${esc(f.steps.map((s) => s.agent || db.default || "默认助手").join(" → "))}</small></button>
+ ${btn("编辑", "edit", f.id)}${running ? btn("进度", "detail", running.id, "run") : f.paused ? btn("启用", "toggle", f.id) : btn("运行", "start", f.id, "run")}</div>`;
+}
+function workList() {
+  const g = machine.groups;
+  const sections = [...new Set(g.map((x) => x.section))];
+  const unlinked = plans().filter((p) => !g.some((x) => related(x, p)));
+  return (
+    sections
+      .map(
+        (k) =>
+          `<h3>${esc(k)}</h3>${g
+            .filter((x) => x.section === k)
+            .map(groupRow)
+            .join("")}`,
+      )
+      .join("") +
+    (db.flows.length
+      ? "<h3>我的工作流</h3>" + db.flows.map(custom).join("")
+      : "") +
+    (unlinked.length
+      ? "<h3>其他自动化</h3>" + unlinked.map(planLine).join("")
+      : "") +
+    (!g.length && !db.flows.length && !unlinked.length
+      ? empty(
+          scanning
+            ? "正在查找已有工作流…"
+            : "还没有工作流。" + btn("新建工作流", "new", "", "soft"),
+        )
+      : "")
+  );
+}
+function compact(rows) {
+  const seen = new Set();
+  return rows.filter((e) => {
+    if (
+      e.group &&
+      !e.local &&
+      rows.some(
+        (x) =>
+          x.native?.group === e.group &&
+          x.state === "done" &&
+          x.time.slice(0, 16) === e.time.slice(0, 16),
+      )
+    )
+      return false;
+    if (
+      e.source === "Windows" &&
+      machine.groups.some(
+        (g) =>
+          plans().some((p) => p.id === e.plan && related(g, p)) &&
+          rows.some((x) => x.group === g.id),
+      )
+    )
+      return false;
+    const key =
+      e.local && !e.native
+        ? e.id
+        : e.plan || e.source + "|" + (e.native?.id || e.run || e.group || e.id);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+function signals() {
+  const rows = allEvents().filter((e) => !e.archived),
+    current = rows.filter((x) => x.time.slice(0, 10) === today());
+  const pending = rows.filter(
+    (x) => x.local && ["waiting", "error"].includes(x.state),
+  );
+  const running = rows.filter((x) => ["running", "pausing"].includes(x.state));
+  const issues = plans()
+    .filter((p) => p.status === "ACTIVE")
+    .map((p) => rows.find((e) => e.plan === p.id))
+    .filter((e) => e?.state === "error");
+  const attention = machine.groups.filter((g) => g.attention);
+  return {
+    rows,
+    current: compact(current),
+    pending: [...pending, ...issues],
+    running,
+    attention,
+  };
+}
+function home() {
+  const { rows, current, pending, running, attention } = signals(),
+    g = byGroup(focusKey);
+  const todayDone = current.filter((x) => x.state === "done");
+  const headingText =
+    route === "home"
+      ? new Date().toLocaleDateString("zh-CN", {
+          month: "long",
+          day: "numeric",
+          weekday: "long",
+        })
+      : "工作流";
+  const top = heading(headingText, btn("＋ 新建工作流", "new", "", "soft"));
+  const stats =
+    route === "home"
+      ? `<div class="stats">${[
+          ["running", "运行中", running],
+          ["attention", "待处理", [...pending, ...attention]],
+          ["today", "今日完成", todayDone],
+        ]
+          .map(
+            ([k, n, a]) =>
+              `<button data-action="signal" data-id="${k}"><i class="${k}"></i>${n} <b>${!ready && !a.length ? "…" : problem() && !a.length ? "—" : a.length}</b></button>`,
+          )
+          .join("")}</div>`
+      : "";
+  const latest = current.length ? current : compact(rows);
+  const side = g
+    ? groupDetail(g)
+    : `<div class="sidehead"><h2>${current.length ? "今日动态" : "最近动态"}</h2><button data-go="tasks">全部 →</button></div>
+ ${latest.slice(0, 6).map(eventRow).join("") || empty(scanning ? "读取中…" : "已接入来源暂无记录")}
+ <h3>我的技能</h3>${
+   filteredSkills(true)
+     .slice(0, 4)
+     .map((s) => btn(s.title, "skill", s.id, "filename"))
+     .join("") || '<button data-go="skills">查看技能库 →</button>'
+ }`;
+  const inbox =
+    route === "home" && attention.length + pending.length + running.length
+      ? `<div id="attention"><h3>需要关注</h3>${attention.map((g) => `<button class="line inbox" data-action="inspect" data-id="${g.id}"><i class="attention"></i><strong>${esc(g.name)}</strong><span>${esc(g.attention)}</span><b>›</b></button>`).join("")}${[...pending, ...running].slice(0, 4).map(eventRow).join("")}</div>`
+      : "";
+  const personal = db.flows.length ? db.flows.map(custom).join("") : "";
+  const body =
+    route === "flows"
+      ? workList()
+      : machine.groups.length
+        ? `<h3>常用工作流</h3>${machine.groups.slice(0, 6).map(groupRow).join("")}${personal}<button data-go="flows">全部工作流 →</button>`
+        : workList();
+  return `<div class="split"><section>${top}${stats}${problem() ? btn("部分来源不可用 · 查看", "issues", "", "warn") : ""}${inbox}${body}</section><section class="rail">${side}</section></div>`;
+}
+function filteredSkills(fav = false) {
+  return [...(local.skills || [])]
+    .filter((s) =>
+      fav
+        ? local.favorites.includes(s.id) || s.kind === "个人"
+        : (!skillFilter ||
+            (skillFilter === "收藏"
+              ? local.favorites.includes(s.id)
+              : s.kind === skillFilter)) &&
+          [s.name, s.title, s.description, ...s.copies.map((c) => c.host)]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(local.favorites.includes(b.id)) -
+        Number(local.favorites.includes(a.id)),
     );
-  $("#agents").textContent = ready ? db.default || "连接助手" : "检测助手…";
-  $("#agents").classList.toggle("on", route === "agents");
+}
+function skillList() {
+  return (
+    filteredSkills()
+      .map(
+        (
+          s,
+        ) => `<div class="line skill">${btn(local.favorites.includes(s.id) ? "★" : "☆", "favorite", s.id, "star")}<button data-action="skill" data-id="${s.id}" class="info"><strong>${esc(s.title)}</strong><small>${esc(s.description || s.name)}</small></button>
+ <small>${esc([...new Set(s.copies.map((c) => c.host))].join(" / "))}</small>${btn("使用", "use", s.id, "run")}</div>`,
+      )
+      .join("") || empty(ready ? "没有找到匹配的技能" : "正在查找技能…")
+  );
+}
+function skillsPage() {
+  const cats = {
+    "": "全部",
+    个人: "个人",
+    项目: "项目",
+    收藏: "收藏",
+    内置: "内置",
+    插件: "插件",
+  };
+  for (const k of Object.keys(cats))
+    cats[k] +=
+      " " +
+      (local.skills || []).filter(
+        (s) =>
+          !k || (k === "收藏" ? local.favorites.includes(s.id) : s.kind === k),
+      ).length;
+  return (
+    heading("技能库", findBox("搜索技能或平台")) +
+    `<div class="toolbar">${tabs(cats, "category", skillFilter)}${btn("＋ 关联目录", "addRoot", "", "soft")}</div><div id="records">${skillList()}</div>`
+  );
+}
+async function skillPage(s, copy) {
+  inspected = s;
+  const c = copy || s.copies.find((c) => !c.disabled) || s.copies[0];
+  const v = await api("skill", { id: c.id });
+  const diff = new Set(s.copies.map((x) => x.hash)).size > 1;
+  show(
+    heading(s.title, close) +
+      `<div class="tabs">${s.copies.map((x) => btn(x.host, "version", x.id, x.id === c.id ? "on" : "")).join("")}</div>
+ ${diff ? "<p>不同平台的版本有差异，当前显示 " + esc(c.host) + " 原文。</p>" : ""}
+ <p class="body">${esc(c.path)}</p><div class="body preview">${esc(v.text)}</div><footer>${btn("定位源文件", "reveal", c.id)}${c.disabled ? "原平台已停用" : primary("按原文提问", "useCopy", c.id)}</footer>`,
+  );
+}
+function compose(c = null, choice = null, ctx = "") {
+  chosen = c;
+  designated = choice;
+  context = ctx;
+  const title =
+    choice?.title ||
+    (c ? "使用 " + c.host + " 技能" : ctx ? "接着做" : "新任务");
+  const agent = c && c.host in local.engines ? c.host : db.default;
+  show(
+    `<form id="quick">${heading(title, close)}${c ? `<p>${esc(skillByCopy(c)?.name)} · 技能原文将交给所选助手</p>` : ""}${ctx ? `<details><summary>带上已有结果</summary><div class="body preview">${esc(ctx)}</div></details>` : ""}<textarea id="goal" rows="5" maxlength="4000" aria-label="任务要求" required placeholder="${esc(choice?.hint || "要完成什么？")}"></textarea><footer>${!c && !ctx ? btn("接续对话", "sessions") : ""}${agent ? `<select id="quickAgent" aria-label="本次助手">${options(agent, false)}</select><button class="primary">开始</button>` : btn("连接助手", "issues", "", "primary")}</footer></form>`,
+  );
+  $("#goal").focus();
+}
+const skillByCopy = (c) => local.skills.find((s) => s.copies.includes(c));
+function sessions() {
+  const items = local.items || [];
+  show(
+    heading("接续对话或旧任务", close) +
+      findBox("搜索本机对话") +
+      '<div id="sessionList"></div>',
+  );
+  function update() {
+    const q = $("#search", modal).value.toLowerCase();
+    $("#sessionList").innerHTML =
+      items
+        .map((x, i) => [x, i])
+        .filter(([x]) =>
+          [x.name, x.summary].join(" ").toLowerCase().includes(q),
+        )
+        .map(([x, i]) =>
+          btn(x.name + " · " + x.summary, "record", i, "filename"),
+        )
+        .join("") || empty("没有可用的本机记录");
+  }
+  $("#search", modal).oninput = update;
+  update();
+}
+function agentPage() {
+  return (
+    heading("连接与设置", btn("重新检测", "refresh", "", "soft")) +
+    `<h3>执行助手</h3>${engines.map((a) => `<div class="line agent"><strong>${a}</strong><small>${esc(local.engines[a] || "未检测到兼容组件")}</small>${a === "WorkBuddy" && a in local.engines ? btn("登录", "login") : ""}${a === db.default ? state("done", "默认助手") : a in local.engines ? btn("设为默认", "default", a, "soft") : ""}</div>`).join("")}<p>使用助手会将任务内容发送至对应平台。${ext("https://github.com/muzy7810/LocalDesk/blob/v2.0.0-beta.2/README.zh-CN.md", "连接说明")}</p>
+ <h3>执行记录来源</h3>${[...machine.sources, ...cloud.sources].map((x) => `<div class="line agent">${esc(x.name)}<small>${esc(x.status)}</small></div>`).join("")}${scanning ? "<p>读取中…</p>" : ""}${problem() ? `<p class="notice">${esc(problem())}</p>` : ""}
+ ${db.legacy?.length ? `<details><summary>旧工作流定义 · ${db.legacy.length}</summary>${db.legacy.map((f) => `<details><summary>${esc(f.name)}</summary><ol>${f.steps.map((step) => `<li class="body">${esc(step.text)}</li>`).join("")}</ol></details>`).join("")}</details>` : ""}<h3>额外技能目录</h3>${(local.roots || []).map((p) => `<div class="line agent"><small>${esc(p)}</small>${btn("取消关联", "root", p)}</div>`).join("")}${btn("关联目录", "addRoot", "", "soft")}`
+  );
 }
 async function render() {
   header();
@@ -315,28 +671,34 @@ async function render() {
     main.innerHTML = detail(currentTask);
     return;
   }
-  if (route === "home") {
-    main.innerHTML =
-      heading("今天想完成什么？") +
-      `<form id="quick" class="compose"><textarea id="goal" maxlength="4000" rows="2" required placeholder="例如，把下周的新品发布拆成每天的待办清单" aria-label="任务要求">${esc(quick)}</textarea><div class="head">${ready && db.default ? `<select id="quickAgent" aria-label="本次助手">${options(quickAgent || db.default, false)}</select>` : "<small></small>"}<button class="primary" ${!ready ? "disabled" : ""}>${db.default ? "开始　↑" : "连接助手"}</button></div></form><div id="dashboard">${dashboard()}</div>`;
-    if (ready && !db.default) $("#goal").required = false;
-    return;
-  }
   main.innerHTML =
-    route === "flows"
-      ? heading("工作流", primary("＋ 新建工作流", "new")) +
-        `<section class="panel">${flowList()}</section>`
-      : route === "tasks"
-        ? taskPage()
-        : route === "agents"
-          ? agentPage()
-          : localPage();
+    route === "tasks"
+      ? taskPage()
+      : route === "skills"
+        ? skillsPage()
+        : route === "plans"
+          ? heading("定时计划") +
+            plans().map(planLine).join("") +
+            (plans().length
+              ? ""
+              : empty(scanning ? "读取中…" : "暂无可读取的计划")) +
+            (problem() ? btn("检查连接", "issues") : "")
+          : route === "agents"
+            ? agentPage()
+            : home();
 }
 async function go(page, k = "") {
+  modal.close();
+  query = "";
   if (page === "detail" && route !== "detail") back = route;
+  if (!["detail", "tasks"].includes(page)) {
+    filter = "";
+    scope = "";
+    historyFilter = "";
+  }
+  if (page !== "home" && page !== "flows") focusKey = "";
   route = page;
   id = k;
-  if (page !== "tasks" && page !== "detail") filter = "";
   await render();
   window.scrollTo(0, 0);
 }
@@ -344,83 +706,251 @@ async function sync() {
   db = await api("list");
   db.tasks.sort((a, b) => b.updated.localeCompare(a.updated));
 }
+async function readLocal() {
+  machine = await api("inventory");
+}
 async function refresh() {
-  local = await api("refresh");
-  ready = true;
-  await sync();
-  await render();
-}
-function show(html) {
-  modal.innerHTML = `<div class="inner">${html}<p class="alert" role="alert"></p></div>`;
-  if (!modal.open) modal.showModal();
-  modal.scrollTop = 0;
-}
-const close = btn("取消", "close");
-function step(s = { text: "", agent: "" }) {
-  return `<div class="step"><textarea rows="2" aria-label="步骤要求" placeholder="这一步做什么？" maxlength="4000" required>${esc(s.text)}</textarea><div class="head"><select aria-label="这一步的助手">${options(s.agent)}</select><span>${btn("上移", "up")}${btn("下移", "down")}${btn("删除", "drop")}</span></div></div>`;
-}
-function editor(f = {}, existing = false) {
-  editing = existing ? f : null;
-  show(`<form id="editor">${heading(existing ? "编辑工作流" : "新建工作流", existing ? btn(f.paused ? "启用" : "停用", "toggle", f.id) : "")}
- <label>名称<input id="name" required maxlength="80" value="${esc(f.name)}" placeholder="例如，每周进度汇总"></label>
- <div id="steps">${(f.steps || [{}]).map((s) => step({ text: s.text || "", agent: s.agent || "" })).join("")}</div>
- ${btn("＋ 添加步骤", "add")}<details ${f.folder ? "open" : ""}><summary>自动读取文件夹${f.folder ? " · 已设置" : ""}</summary><div class="head"><input id="folder" aria-label="工作文件夹" placeholder="选择专用文件夹" value="${esc(f.folder)}">${btn("选择", "folder")}${btn("清除", "clear")}</div><small>每次启动读取此目录中的 TXT、MD、CSV，最多 20 份，共 75 KB。</small></details>
- <details><summary>目标和经验</summary><label>整体目标<textarea maxlength="4000" id="purpose" placeholder="默认使用工作流名称">${esc(f.goal === f.name ? "" : f.goal)}</textarea></label><label>下次沿用的做法<textarea id="memory" rows="4" maxlength="600" placeholder="完成任务后由助手更新，可在这里修改或清空">${esc(f.memory)}</textarea></label></details>
- <footer>${existing ? btn("移除", "remove", f.id, "danger") : ""}${close}<button class="primary">保存</button></footer></form>`);
+  const n = ++stamp;
+  scanning = true;
+  header();
+  try {
+    const [a, m] = await Promise.all([api("refresh"), api("inventory")]);
+    local = a;
+    machine = m;
+    ready = true;
+    await sync();
+    await render();
+    api("inventory", { network: true })
+      .then(async (val) => {
+        if (n !== stamp) return;
+        cloud = val;
+        scanning = false;
+        header();
+        if (!modal.open && route !== "detail" && !$("input:focus"))
+          await render();
+      })
+      .catch((e) => {
+        scanning = false;
+        header();
+        say(e.message);
+      });
+  } catch (e) {
+    scanning = false;
+    throw e;
+  }
 }
 async function launch(op, args) {
   const v = await api(op, args);
   if (v.proof) {
     pending = { op, args: { ...args, proof: v.proof } };
-    const scope = v.scope,
-      agents = [...new Set(scope.助手)].join("、");
     show(
-      heading("发给 " + agents + "？") +
-        `<p>${scope.助手.includes("Codex 联网") ? "会在网上搜索公开信息。" : ""}${v.external ? "仅发送可交给这些平台的内容。" : "将使用以下内容。"}</p><div class="body preview">${v.folder ? esc(v.folder) + "\n\n" : ""}${esc(
-          Object.entries(scope)
-            .filter(([k, x]) => k !== "助手" && x && Object.keys(x).length)
-            .map(
-              ([k, x]) =>
-                k +
-                "\n" +
-                (typeof x === "string"
-                  ? x
-                  : Array.isArray(x)
-                    ? x
-                        .map((s) =>
-                          typeof s === "string"
-                            ? s
-                            : Object.values(s).join("\n"),
-                        )
-                        .join("\n")
-                    : Object.entries(x).flat().join("\n")),
-            )
-            .join("\n\n"),
-        )}</div>${v.remember ? `<label><input type="checkbox" id="remember"> ${v.folder ? "以后允许这些助手自动读取并处理此目录的新文件" : "相同安排下自动发送，含更新后的经验"}</label>` : ""}<footer>${close}${primary("发送并开始", "confirm")}</footer>`,
+      heading("允许读取这个目录？", close) +
+        `<p class="body">${esc(v.folder)}</p><p>${esc(v.agents.join(" → "))} 将处理以下文件。</p><div class="preview body">${esc(v.files.join("\n"))}</div><label><input type="checkbox" id="remember"> 以后也自动处理此目录的新文件</label><footer>${primary("允许并开始", "confirm")}</footer>`,
     );
     return;
-  }
-  modal.close();
-  if (route === "home" && !args.flow) {
-    quick = "";
-    quickAgent = "";
   }
   await sync();
   await go("detail", v.id);
 }
 async function start(args) {
-  if (
-    !args.agent &&
-    !db.default &&
-    !flow(args.flow)?.steps.every((s) => s.agent)
-  ) {
-    modal.close();
-    return go("agents");
-  }
   await launch("start", { ...args, request: crypto.randomUUID() });
 }
+
 async function action(a, k, b) {
   switch (a) {
+    case "signal": {
+      const { attention, pending, running, current } = signals();
+      const rows =
+        k === "running"
+          ? running
+          : k === "attention"
+            ? pending
+            : current.filter((e) => e.state === "done");
+      const more =
+        k === "attention"
+          ? attention
+              .map((g) =>
+                btn(g.name + " · " + g.attention, "inspect", g.id, "filename"),
+              )
+              .join("")
+          : "";
+      show(
+        heading(
+          k === "today" ? "今日完成" : k === "attention" ? "待处理" : "运行中",
+          close,
+        ) +
+          more +
+          (rows.map(eventRow).join("") ||
+            (!more ? empty(problem() || "暂无匹配的记录") : "")),
+      );
+      break;
+    }
+    case "event":
+      eventDetail(eventById(k));
+      break;
+    case "extend": {
+      const e = eventById(k);
+      compose(null, null, e.name + "\n" + e.body);
+      break;
+    }
+    case "inspect":
+      modal.close();
+      focusKey = k;
+      if (!["home", "flows"].includes(route)) route = "flows";
+      await render();
+      if (innerWidth < 1050) $(".rail").scrollIntoView();
+      else $(".rail").scrollTop = 0;
+      break;
+    case "dismiss":
+      focusKey = "";
+      await render();
+      break;
+    case "choice": {
+      let [key, pos] = k.split("|"),
+        g = byGroup(key),
+        choice = g.choices?.[Number(pos || 0)];
+      if (!choice) return action("inspect", key, b);
+      let s = skill(choice.skill);
+      if (!s) throw Error("缺少对应技能，请检查来源");
+      compose(
+        s.copies.find((x) => !x.disabled),
+        choice,
+      );
+      break;
+    }
+    case "follow": {
+      const f = machine.groups.flatMap((g) => g.files).find((v) => v.id === k),
+        a = f.follow;
+      const c = skill(a.skill)?.copies.find((c) => !c.disabled);
+      if (!c || !db.default) throw Error("请检查技能和默认助手");
+      return start({
+        goal: f.name + " · " + a.goal,
+        context: a.text,
+        reference: a.reference,
+        skill: c.id,
+        agent: db.default,
+      });
+    }
+    case "native": {
+      const spec = opById(k);
+      if (spec.warning && !confirm(spec.warning)) return;
+      const r = await api("native", {
+        id: k,
+        request: crypto.randomUUID(),
+        confirmed: true,
+      });
+      await sync();
+      await go("detail", r.id);
+      break;
+    }
+    case "asset":
+      await api("asset", { id: k });
+      say("已交给 Windows 打开");
+      break;
+    case "plan":
+      planDetail(sched(k));
+      break;
+    case "switch":
+    case "dispatch": {
+      const p = sched(k),
+        run = a === "dispatch",
+        enable = p.status !== "ACTIVE";
+      const verb = run
+        ? "立即运行一次"
+        : enable
+          ? "恢复原计划"
+          : "暂停后续运行";
+      if (
+        !confirm(
+          verb +
+            "「" +
+            p.name +
+            "」？" +
+            (run || enable
+              ? "将按平台原有权限执行，可能触发对外操作。"
+              : "已开始的任务不会取消。"),
+        )
+      )
+        return;
+      b.textContent = "核实中…";
+      try {
+        await api("control", {
+          id: k,
+          status: p.status,
+          action: run ? "run" : enable ? "enable" : "disable",
+          confirmed: true,
+        });
+      } finally {
+        b.textContent = run ? "运行一次" : enable ? "启用计划" : "暂停计划";
+      }
+      modal.close();
+      if (p.source === "GitHub")
+        cloud = await api("inventory", { network: true });
+      else await readLocal();
+      await render();
+      say(run ? "平台已接收，请在执行记录查看结果" : "已核对原计划的开关");
+      break;
+    }
+    case "history":
+    case "allHistory":
+      historyFilter = k;
+      scope = filter = "";
+      await go("tasks");
+      break;
+    case "quick":
+      compose();
+      break;
+    case "sessions":
+      sessions();
+      break;
+    case "skill":
+      await skillPage(skill(k));
+      break;
+    case "version":
+      await skillPage(inspected, sid(k));
+      break;
+    case "favorite":
+      local.favorites = (await api(a, { id: k })).favorites;
+      await render();
+      break;
+    case "reveal":
+      await api("skill", { id: k, reveal: true });
+      break;
+    case "use":
+    case "useCopy": {
+      if (a === "use") {
+        const g = machine.groups.find((g) => g.skills.includes(skill(k)?.name));
+        if (g) return action("inspect", g.id, b);
+      }
+      const c = a === "use" ? skill(k).copies.find((x) => !x.disabled) : sid(k);
+      if (!c) throw Error("原平台已停用该技能");
+      compose(c);
+      break;
+    }
+    case "addRoot":
+    case "root": {
+      const p = k || (await api("folder")).path;
+      if (!p) return;
+      if (!k && local.roots.includes(p)) return say("已关联此目录");
+      await api("root", { id: p });
+      await refresh();
+      break;
+    }
+    case "category":
+      skillFilter = k;
+      query = "";
+      await render();
+      break;
+    case "issues":
+      await go("agents");
+      break;
+    case "record": {
+      const x = local.items[k];
+      const v = await api("local", { group: x.group, id: x.id });
+      compose(null, null, x.name + "\n" + v.text);
+      break;
+    }
+
     case "new":
       editor();
       break;
@@ -523,23 +1053,9 @@ async function action(a, k, b) {
       await api(a, { id: k });
       break;
     case "refresh":
-      b.textContent = "检测中…";
-      try {
-        await refresh();
-        say("已更新");
-      } finally {
-        b.textContent = "重新检测";
-      }
+      await refresh();
+      say("已读取本机来源");
       break;
-    case "record": {
-      const item = local.items[k];
-      const v = await api("local", { group: item.group, id: item.id });
-      context = item.name + "\n" + v.text;
-      show(
-        `<form id="record">${heading(item.name)}<div class="preview body">${esc(v.text || "仅有标题")}</div><textarea id="intent" required maxlength="4000" placeholder="想用这条记录做什么？" aria-label="接续要求"></textarea><footer>${close}<button class="primary">继续</button></footer></form>`,
-      );
-      break;
-    }
   }
 }
 document.addEventListener("click", (e) => {
@@ -550,19 +1066,28 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     act(async () => {
       if (page) {
-        filter = "";
+        filter = scope = historyFilter = "";
+        focusKey = "";
         await sync();
         await go(page);
       } else await action(a, k, b);
     });
   }
 });
+document.addEventListener("change", (e) => {
+  if (["source", "nextAgent"].includes(e.target.id))
+    e.target.dispatchEvent(new Event("input", { bubbles: true }));
+});
 document.addEventListener("input", (e) => {
   if (e.target.id === "quickAgent") quickAgent = e.target.value;
   if (e.target.id === "goal") quick = e.target.value;
-  if (e.target.id === "search") {
+  if (e.target.id === "source") {
+    scope = e.target.value;
+    $("#records").innerHTML = historyList();
+  }
+  if (e.target.id === "search" && !modal.open) {
     query = e.target.value;
-    $("#records").innerHTML = localList();
+    $("#records").innerHTML = route === "tasks" ? historyList() : skillList();
   }
   if (e.target.id === "nextAgent")
     $("#continue .primary").textContent = e.target.value
@@ -583,13 +1108,17 @@ document.addEventListener("submit", (e) => {
         return start({
           goal: $("#goal").value,
           agent: $("#quickAgent")?.value,
+          context,
+          skill: chosen?.id,
+          reference: designated?.reference,
         });
       case "record":
         return start({ goal: $("#intent").value, context });
       case "editor": {
         const steps = Array.from(document.querySelectorAll(".step"), (el) => ({
           text: $("textarea", el).value,
-          agent: $("select", el).value,
+          agent: $(".head select", el).value,
+          skill: $(".method", el).value,
         }));
         await api("save", {
           ...(editing ? ref(editing) : {}),
@@ -611,7 +1140,11 @@ document.addEventListener("submit", (e) => {
           ...ref(currentTask),
           agent:
             $("#nextAgent").value ||
-            (currentTask.state === "done" ? currentTask.agent : ""),
+            (currentTask.state === "done"
+              ? currentTask.native && currentTask.done.length === 1
+                ? db.default
+                : currentTask.agent
+              : ""),
           edit: $("#edit")?.value,
           note: $("#note").value,
           request: crypto.randomUUID(),
@@ -619,6 +1152,7 @@ document.addEventListener("submit", (e) => {
     }
   });
 });
+
 let polling = false,
   offline = false;
 async function tick() {
@@ -632,20 +1166,20 @@ async function tick() {
     if (offline) {
       offline = false;
       $("#offline")?.remove();
-      say("连接已恢复");
     }
     fresh.tasks.sort((a, b) => b.updated.localeCompare(a.updated));
     db = fresh;
     if (before === JSON.stringify(db)) return;
-    header();
-    if (route === "detail" && task(id)?.rev !== currentTask.rev) await render();
-    else if (route === "home") $("#dashboard").innerHTML = dashboard();
-    else if (["tasks", "flows"].includes(route)) await render();
+    if (route === "detail" && currentTask?.rev !== task(id)?.rev)
+      await render();
+    if (db.tasks.some((x) => x.native && !live(x))) await readLocal();
+    if (route !== "detail" && !$("input:focus") && !busy && !modal.open)
+      await render();
   } catch (e) {
     if (!offline)
       main.insertAdjacentHTML(
         "beforebegin",
-        `<p id="offline" class="wrap notice">${esc(e.message)}</p>`,
+        `<p id="offline" class="notice">${esc(e.message)}</p>`,
       );
     offline = true;
   } finally {
@@ -662,4 +1196,23 @@ act(async () => {
     throw e;
   }
 });
-setInterval(tick, 1800);
+setInterval(tick, 1600);
+setInterval(async () => {
+  if (
+    !busy &&
+    !polling &&
+    !scanning &&
+    !modal.open &&
+    route !== "detail" &&
+    !document.hidden &&
+    !$("input:focus")
+  ) {
+    try {
+      await readLocal();
+      if (!busy && !modal.open && route !== "detail" && !$("input:focus"))
+        await render();
+    } catch (e) {
+      say(e.message);
+    }
+  }
+}, 60000);

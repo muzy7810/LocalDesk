@@ -46,7 +46,10 @@ def steps(raw):
         text = clean(item["text"])
         agent = item.get("agent", "")
         need(text and agent in ("", WEB, *AGENTS), "请填写每一步的要求并选择可用助手")
-        out.append(dict(text=text, agent=agent))
+        entry = dict(text=text, agent=agent)
+        if item.get("skill"):
+            entry["skill"] = clean(item["skill"], 40)
+        out.append(entry)
     return out
 
 
@@ -137,7 +140,15 @@ class Projects:
             if t["state"] in LIVE:
                 if t["runs"] and not t["runs"][-1].get("status"):
                     t["runs"][-1]["status"] = "interrupted"
-                self.change(t, "paused", "上次运行中断。请从未完成的步骤继续。")
+                self.change(
+                    t,
+                    "paused",
+                    (
+                        "上次连接中断，请先核对原计划和业务台账。"
+                        if t.get("native")
+                        else "上次运行中断。请从未完成的步骤继续。"
+                    ),
+                )
         self.local = []
         self.issues = []
         self.refresh_lock = threading.Lock()
@@ -319,6 +330,7 @@ class Projects:
                             }
                             | dict(
                                 archived=t.get("archived", False),
+                                native=t.get("native"),
                                 index=len(t["done"]),
                                 total=len(t["steps"]),
                                 step=t["steps"][
@@ -378,6 +390,7 @@ class Projects:
                     if folder:
                         snapshot(folder)
                     f.update(
+                        edited=True,
                         name=name,
                         recent=now(),
                         goal=clean(b.get("goal", "")) or name,
@@ -501,6 +514,11 @@ class Projects:
                 runs=[],
                 created=now(),
             )
+        if not resume and f and any(s.get("skill") for s in t["steps"]):
+            t["guides"] = [
+                self.skill_guide(s["skill"]) if s.get("skill") else ""
+                for s in t["steps"]
+            ]
         i = len(t["done"])
         requested = b.get("agent", "")
         if requested:
@@ -515,41 +533,22 @@ class Projects:
         )
         for s, a in zip(t["steps"][i:], agents):
             s["agent"] = a
-        external = any(a not in ("Codex", WEB) for a in agents)
-        signature = digest(
-            encode([agents, t["steps"][i:], t["goal"], f["folder"] if f else ""])
-        )
-        # Consent for fresh context is never inherited from a different run or platform.
-        sensitive = bool(
-            t["input"]
-            or external
-            or (WEB in agents and (flow or resume))
-            or (f and f.get("imported"))
-            or (resume and agents[0] != t["agent"])
-        )
-        approved = not resume and f and f.get("approval") == signature
-        if sensitive and not approved:
-            scope = dict(
-                助手=agents,
-                目标=t["goal"],
-                步骤=[x["text"] for x in t["steps"]],
-                输入=t["input"],
-                已有成果=t["done"],
-                补充=t["notes"],
-                经验=t["memory"],
-                问题=t.get("question", ""),
-            )
-            proof = digest(encode(scope))
-            if b.get("proof") != proof:
-                return dict(
-                    proof=proof,
-                    scope=scope,
-                    external=external,
-                    remember=bool(f and not resume),
-                    folder=f["folder"] if f else "",
-                )
-            if f and not resume and b.get("remember"):
-                f["approval"] = signature
+        if not resume and b.get("_guide"):
+            t["skill"] = b["_guide"]
+            t["name"] = b["_title"] + " · " + goal[:45]
+        if f and t["input"] and not resume:
+            signature = digest(encode([agents, t["steps"], f["folder"]]))
+            if f.get("approval") != signature:
+                proof = digest(encode([signature, t["input"]]))
+                if b.get("proof") != proof:
+                    return dict(
+                        proof=proof,
+                        folder=f["folder"],
+                        files=list(t["input"]),
+                        agents=agents,
+                    )
+                if b.get("remember"):
+                    f["approval"] = signature
         if f and not resume:
             f["recent"] = now()
         t["agent"] = agents[0]
@@ -582,7 +581,22 @@ class Projects:
                         self.save()
 
                 with tempfile.TemporaryDirectory(prefix="LocalDesk-") as work:
-                    prompt = PROMPT + payload
+                    guides = t.get("guides", [])
+                    text = (
+                        guides[len(t["done"])]
+                        if len(t["done"]) < len(guides)
+                        else t.get("skill")
+                    )
+                    guide = (
+                        (
+                            "按以下技能中的方法执行，权限和返回格式仍服从上面的要求。\n"
+                            + text
+                            + "\n"
+                        )
+                        if text
+                        else ""
+                    )
+                    prompt = PROMPT + guide + payload
                     if agent in ("Codex", WEB):
                         if agent == WEB:
                             prompt = (
@@ -590,6 +604,7 @@ class Projects:
                                     "仅能分析本次提供的信息并生成文本，不能联网、",
                                     "必须联网核实公开信息并附上所使用的来源网址，不得将个人信息用作查询，不可",
                                 )
+                                + guide
                                 + payload
                             )
                         raw = codex_run.execute(

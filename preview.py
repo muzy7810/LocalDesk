@@ -1,10 +1,11 @@
 """Loopback entry for the Windows desktop workspace."""
 
 import json, secrets, sys, time, webbrowser
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 import desk
 from storage import APP, atomic, encode
-from projects import Projects
+from hub import Hub
 import guard
 from locking import writer
 
@@ -20,11 +21,22 @@ class Preview(desk.Handler):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
+    old = ROOT.parent / "console-v2"
+    if (
+        ROOT.name == "desk-beta"
+        and not (ROOT / "projects.json").exists()
+        and (old / "projects.json").is_file()
+    ):
+        import shutil
+
+        if (old / "results").is_dir():
+            shutil.copytree(old / "results", ROOT / "results", dirs_exist_ok=True)
+        atomic(ROOT / "projects.json", (old / "projects.json").read_bytes())
     identity = dict(
         app="LocalDesk",
-        version="2.0.0-beta.1",
+        version="2.0.0-beta.2",
         instance=desk.key_for(ROOT),
-        build="console-2",
+        build="console-3",
         token=secrets.token_hex(24),
     )
     info = ROOT / "server.json"
@@ -34,7 +46,20 @@ def main():
             print(url, flush=True)
         if "--no-open" not in sys.argv:
             key = json.loads(info.read_bytes())["access"]
-            webbrowser.open(url + "/#access=" + key)
+            import os, subprocess
+
+            full = url + "/#access=" + key
+            for drive in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+                edge = (
+                    Path(os.environ.get(drive, ""))
+                    / "Microsoft/Edge/Application/msedge.exe"
+                )
+                if edge.is_absolute() and edge.is_file():
+                    subprocess.Popen(
+                        [str(edge), "--app=" + full, "--window-size=1440,940"]
+                    )
+                    return
+            webbrowser.open(full)
 
     url = desk.existing(info, identity)
     if url:
@@ -57,7 +82,7 @@ def main():
             server.identity = identity
             server.access = secrets.token_urlsafe(32)
             guard.protect()
-            server.desk = Projects(ROOT)
+            server.desk = Hub(ROOT)
             server.assets = {
                 name: (APP / "web" / name).read_bytes()
                 for name, _ in desk.ASSETS.values()
