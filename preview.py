@@ -60,7 +60,7 @@ def main():
         atomic(ROOT / "upgraded", b"1")
     identity = dict(
         app="LocalDesk",
-        version="3.0.0-beta.5",
+        version="3.0.0-beta.6",
         instance=desk.key_for(ROOT),
         build="library-3",
         token=secrets.token_hex(24),

@@ -28,12 +28,18 @@ class Connections(unittest.TestCase):
             data.mkdir(parents=True)
             with patch.object(Path, "home", return_value=home):
                 app = hub.Hub(data)
+                app.local_state = {"plans": [
+                    {"source": "Windows", "name": "Unrelated system task"},
+                    {"source": "Codex", "name": "User schedule"}
+                ]}
                 self.assertEqual(app.request({"op": "prepare"}), {"ready": True})
                 locator = home / ".localdesk/LOCALDESK.md"
                 path = Path(locator.read_text(encoding="utf8").splitlines()[-1])
                 self.assertEqual(path.parent, data)
                 brief = path.read_text(encoding="utf8")
                 self.assertIn(json.dumps(str(data / "inbox/library.json"), ensure_ascii=False), brief)
+                self.assertNotIn("Unrelated system task", brief)
+                self.assertIn("User schedule", brief)
                 locator.write_text("user notes")
                 with self.assertRaises(ValueError):
                     app.prepare()

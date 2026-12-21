@@ -208,6 +208,9 @@ class Hub(Projects):
             )
             for f in old["flows"] + old["legacy"]
         ]
+        # A machine-wide task listing can include other accounts' tasks.
+        linked = {name for item in paths for name in item["schedules"]}
+        linked.update(name for group in self.local_state.get("groups", []) for name in group.get("plans", []))
         info = dict(
             scope="all",
             destination=str(self.catalog.inbox / "library.json"),
@@ -222,6 +225,7 @@ class Hub(Projects):
                 p["name"]
                 for source in (self.local_state, self.remote)
                 for p in source.get("plans", [])
+                if p.get("source") not in ("Windows", "GitHub") or p["name"] in linked
             ],
         )
         note = (Path(__file__).parent / "skills/localdesk-register/SKILL.md").read_text(

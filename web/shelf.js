@@ -958,7 +958,7 @@ function render() {
     pages()[k] +
     "</button>";
   $("nav").innerHTML = ["home", "work", "skills", "results"].map(nav).join("");
-  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 5</small>";
+  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 6</small>";
   $("header").innerHTML =
     "<h1>" +
     pages()[page] +

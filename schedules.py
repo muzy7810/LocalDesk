@@ -189,7 +189,7 @@ def harness():
                     x["title"],
                     r.get("createdAt") or r.get("deliveredAt"),
                     "unknown",
-                    r.get("status", "有投递记录"),
+                    r.get("status", "有执行记录"),
                     plan=b["id"],
                 )
             )

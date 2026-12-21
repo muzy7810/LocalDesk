@@ -4,9 +4,9 @@ A personal Windows workspace for AI skills, reusable work and the files you made
 
 [简体中文](README.zh-CN.md) · [Published builds](https://github.com/muzy7810/LocalDesk/releases)
 
-## Beta 5 preview
+## [Download Beta 6 for Windows x64](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.6/LocalDesk-Windows-x64.exe)
 
-Run the unsigned Windows x64 EXE or extract the portable ZIP and open LocalDesk.cmd. The app opens in your browser on this computer. No API key is needed. This preview may be newer than the published builds.
+Run the unsigned Windows x64 EXE or extract the portable ZIP and open LocalDesk.cmd. The app opens in your browser on this computer. No API key is needed.
 
 - **Home** searches work, skills and results. Ctrl+K focuses search.
 - **My work** groups steps, projects, skills and schedules. Use the action on the row, or open the name for details. Steps are instructions you can copy, not an automatic chain.
@@ -18,7 +18,7 @@ Run the unsigned Windows x64 EXE or extract the portable ZIP and open LocalDesk.
 
 Private files live in ~/Documents/LocalDesk-Private/workspace. Check your folder sync settings. The per-user locator ~/.localdesk/LOCALDESK.md points to the active brief even with LOCALDESK_HOME set. Do not sync this locator. The assistant brief contains local paths, skill locations and workflow details. A provider may receive content the assistant reads. LocalDesk uses a local server. Linked services, assistants and opened tools may use the network. Review executable launches. Python tools require their own runtime. Registration itself runs no projects. Schedules are read-only.
 
-Undo a recent registration in Settings or restore hidden items on their own page. Beta 5 imports supported earlier data once. Older versions keep separate data. Keep a copy of the private folder before changing machines.
+Undo a recent registration in Settings or restore hidden items on their own page. Beta 6 imports supported earlier data once. Older versions keep separate data. Keep a copy of the private folder before changing machines.
 
 ## Contribute
 

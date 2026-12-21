@@ -4,9 +4,9 @@
 
 [English](README.md) · [历次发布](https://github.com/muzy7810/LocalDesk/releases)
 
-## Beta 5 预览版
+## [下载 Beta 6 · Windows x64](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.6/LocalDesk-Windows-x64.exe)
 
-运行 EXE，或解压 ZIP 后双击 LocalDesk.cmd。程序在本机浏览器中打开，不需要密钥。安装包未签名。本地预览版可能新于公开版本。
+运行 EXE，或解压 ZIP 后双击 LocalDesk.cmd。程序在本机浏览器中打开，不需要密钥。安装包未签名。
 
 - 首页按 Ctrl+K，搜索用过的工作、技能和成果。
 - 在「我的工作」点击名称，查看步骤、相关文件和计划。可复制单步指令。工作步骤不会自动串联执行。
@@ -21,3 +21,5 @@
 设置可撤销最近一次整理。隐藏的内容可在对应页面恢复。首次升级复制支持的旧数据，旧版本独立保留。换电脑前请备份私人目录。
 
 开发与贡献见英文说明，请使用脱敏示例。项目采用 [MIT 许可](LICENSE)，附带的 Python、pywin32 许可位于 runtime。
+
+![LocalDesk 功能演示，使用独立示例环境截图](docs/demo.gif)
