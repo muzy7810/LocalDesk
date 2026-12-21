@@ -1,42 +1,33 @@
 # LocalDesk
 
-**You built it with AI. Find it, run it, pick it up again.**
+Find the tools you built with AI, open their results and pick up where you left off.
 
-A local-first Windows library for the little tools you build with AI. Search by purpose, launch the tool, find its latest outputs and hand the project back to an assistant. No hosted backend or always-on model. The UI is in Simplified Chinese.
+[Download for Windows x64](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.2/LocalDesk-Windows-x64.exe) · [ZIP & checksums](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.2) · [简体中文](README.zh-CN.md)
 
-[Download Windows x64](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.1/LocalDesk-Windows-x64.exe) · [Portable ZIP & checksums](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.1) · [中文说明](README.zh-CN.md) · [Previous beta](https://github.com/muzy7810/LocalDesk/releases/tag/v2.0.0-beta.2)
+![Codex builds a meeting action extractor, LocalDesk imports its workflow, then Codex adds a counter](docs/demo.gif)
 
-![LocalDesk with a text counter, an outline extractor and a speaking timer](docs/home.png)
+## Your first minute
 
-These are working tools in a test workspace. No personal tools, accounts or ledgers ship in the package.
+1. Run the unsigned EXE. It installs for your user and opens a local window in your browser. Alternatively extract the ZIP and double-click `LocalDesk.cmd`. No API key or Python setup required for the library.
+2. Select **Copy instructions** and send them to your usual file-capable assistant. It can use project hints, check the actual tools and save one private registration. Keep LocalDesk open. The tools and workflows appear automatically after the file is saved.
+3. Search by purpose with **Ctrl+K**. Open a tool, check its output or select **Continue work**. Edit the request and copy it to your assistant, or open a supported Codex CLI.
 
-## Get started
+[Tool library](docs/home.png) · [Workflow view](docs/workflow.png) · [Registration skill and file format](skills/localdesk-register/SKILL.md)
 
-1. Double-click the unsigned EXE. It extracts per user and opens an Edge app window or the default browser. Alternatively extract the entire ZIP and run LocalDesk.cmd.
-2. Check 发现项目 for older projects or choose 添加工具 to connect a project folder. Use Ctrl K to search and Enter to open. No assistant is needed for browsing or launching.
-3. Install the [registration skill](skills/localdesk-register/SKILL.md) from 添加工具. Ask your agent to register the tool and update the same record after future edits. Invocation depends on the agent. There is no global post-task hook.
+The demo combines real screens from an isolated project. Codex received the sample source and a designated output file. Discovery depends on workspace access. A chat-only assistant cannot save your library.
 
-## A portable record
+## FAQ
 
-An agent writes `localdesk.tool.json` at the project root. Keep the ID stable. Only id, name and purpose are required.
+**No assistant?** Use Discover or choose a folder. LocalDesk checks supported project locations, skills and schedules. It cannot infer the purpose of every folder. Drop a known folder to match it or use the Windows picker when prompted.
 
-```json
-{
-  "id": "reading-list-57b8fdab",
-  "name": "Reading list",
-  "purpose": "Group this week's articles by topic.",
-  "entry": "index.html",
-  "output": "reports",
-  "handoff": "Check for duplicate links with sample.txt."
-}
-```
+**How do updates work?** Install the optional registration skill in Settings for a supported assistant. Ask it to register durable work and reuse the same ID after edits. Refreshing the same batch replaces it. Undo the latest import in Settings. Workflow steps are editable instructions with links, files and prompts. They do not run as a chain. History groups known results by tool and day, keeping batches separate when IDs exist.
 
-Refresh checks known project folders and recent assistant workspaces. Link a folder if it is outside that scope. LocalDesk supports HTTPS links, HTML, standalone EXEs and argument-free Python tools with an installed interpreter. Opening an app is a launch request. Registration never schedules or runs a command. Only use projects you trust.
+**What runs?** Registration never starts a project. Open trusted pages, HTTPS links or folders directly. Python tools need their own interpreter and dependencies. Review executable launches on first use and after the entry changes. Launch does not guarantee completion. Schedule views are read-only.
 
-With Codex installed, send a README excerpt for organization, preview an edit to a small standalone HTML file, or open an interactive coding session in the project. Backups keep one previous page. External assistants may charge for usage. The original schedule and text-workflow features are under 更多资源. Custom private business integrations are separate.
+**Privacy and rollback.** Data lives in plain files under `~/Documents/LocalDesk-Private/desk-32`. Check folder sync settings. The organizer prompt includes local paths and resource names. Review before sharing with an assistant whose provider may process that data. Connected services, links and launched tools may use the network. Beta 2 copies supported Beta 1 data on first upgrade. [Beta 1](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.1) retains its separate data. Changes do not sync back.
 
-## Local data and development
+## Contribute
 
-Loopback UI. Records and backups are plain text in Documents/LocalDesk-Private/desk-3 under your profile. First launch copies previous beta projects and results. Discovery reads local indexes and may query GitHub with the signed-in gh CLI. Set LOCALDESK_NO_IMPORT=1 before launch to skip default discovery. Review the [data boundaries and upgrade guide](README.zh-CN.md) before using private projects.
+On Windows with Python 3.12, install `requirements.txt`, run `python preview.py`, then `python -m unittest discover -s tests`. Build with `python build.py` (Pillow, .NET Framework compiler and network required). Include a reproducible example and redacted screenshots in issues or pull requests. Keep personal registrations outside Git.
 
-For Windows x64 builds use Python 3.12+, pywin32, Pillow and the .NET Framework C# compiler. Run `python -m unittest discover -s tests` and `python build.py`. The builder checks pinned runtime downloads. [MIT](LICENSE) for LocalDesk. Python and pywin32 licenses are in the packaged runtime.
+[MIT](LICENSE). Windows builds include Python and pywin32 with their respective licenses in the runtime folder.

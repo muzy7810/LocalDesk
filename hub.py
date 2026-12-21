@@ -1,3 +1,5 @@
+from catalog import Catalog
+
 """Combine live schedules, verified local actions and text workflow runs."""
 
 from pathlib import Path
@@ -15,6 +17,7 @@ class Hub(Projects):
     def __init__(self, root):
         super().__init__(root)
         self.library = Library(root)
+        self.catalog = Catalog(self.library)
         self.local_state = {}
         self.remote = {}
         self.scan_lock = threading.Lock()
@@ -156,6 +159,8 @@ class Hub(Projects):
 
     def request(self, b):
         op = b["op"]
+        if op == "catalog" or op.startswith("collection-"):
+            return self.catalog.request(b)
         if op == "shelf" or op.startswith("shelf-"):
             return self.library.request(b)
         if op == "refresh":

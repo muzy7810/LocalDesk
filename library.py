@@ -138,6 +138,13 @@ def describe(data, root):
     return d
 
 
+PREVIOUS = "56372e30be945097dfeb1ff3bdb8f82507137dc86cd61e5df313722e66c5e950"
+
+
+def skill_installed(path):
+    return path.is_file() and digest(path.read_bytes()) != PREVIOUS
+
+
 class Library:
     def __init__(self, root):
         self.root = root
@@ -272,7 +279,7 @@ class Library:
 
     def hosts(self):
         return {
-            name: (home / "skills/localdesk-register/SKILL.md").is_file()
+            name: skill_installed(home / "skills/localdesk-register/SKILL.md")
             for name, home in inventory.HOSTS.items()
             if name in ("Codex", "DeepSeek", "WorkBuddy", "Claude")
             and (home.is_dir() or name == "Codex")
@@ -444,7 +451,14 @@ class Library:
             elif op == "shelf-install":
                 need(key in self.hosts(), "未知平台")
                 dest = inventory.HOSTS[key] / "skills/localdesk-register/SKILL.md"
-                need(not dest.exists(), "已安装，保留现有版本")
+                if dest.exists():
+                    need(
+                        digest(dest.read_bytes()) == PREVIOUS and not dest.is_symlink(),
+                        "保留已有自定义技能",
+                    )
+                    atomic(self.root / "register-v1.md", dest.read_bytes())
+                    atomic(dest, GUIDE.read_bytes())
+                    return self.scan()
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 with dest.open("xb") as f:
                     f.write(GUIDE.read_bytes())

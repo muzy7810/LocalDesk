@@ -1,25 +1,19 @@
 ---
 name: localdesk-register
-description: Register or update a reusable app, script or workflow in LocalDesk after building or maintaining it. Use for 将项目加入 LocalDesk、整理旧工具、更新工具入口. Skip one-off deliverables.
+description: Organize existing AI tools in LocalDesk, register a newly built reusable app or workflow, or update its entry after maintenance. 整理已有项目、登记工具和工作流、改完后更新 LocalDesk。Skip temporary tasks.
 ---
 
-Inspect the actual project and its usage before writing. Only register a durable, user-facing tool with a verified purpose and a way to use it. Never register an individual output, chat, experiment, temporary folder or dependency. For a collection, examine only the requested workspace and give each independent product its own project folder. Do not run untrusted code, enable schedules, publish or install anything to register a tool.
+Use this skill when asked to organize a workspace or after creating or updating a durable, reusable product for a LocalDesk user. Preserve any user limits. Do not register temporary files, downloads, individual outputs, experiments or dependencies.
 
-Write UTF-8 JSON to **localdesk.tool.json in the tool's root folder**. Read the old file first, update it in place, preserve its id and creator. Keep it portable and safe for a public repository. No user paths, keys, client data, arguments, commands or opaque instructions. For a new tool choose a stable unique slug with an 8 character random suffix. Use the user's language.
+1. Work within authorized local workspaces. Read project indexes, launch documentation and implementation, relevant skill guides and schedules. Identify actual user-facing tools, distinguish reusable steps from separate products, and check where results go. Never run business scripts, change schedules, publish, install dependencies or send files to another service as part of registration.
+2. Use the private destination in the user's LocalDesk instruction. The Windows default is ~/Documents/LocalDesk-Private/desk-32/inbox/library.json. Only write there if LocalDesk's inbox exists. Read the current registration first. Merge by stable id and verified canonical location. Preserve unrelated records. Reuse an existing tool id for a workflow step. Write a single UTF-8 JSON object, preferably by atomic replace.
+3. Use short descriptions in the user's language. Never include secrets, client data, command lines or chat contents. Use an exact project reference supplied by LocalDesk for root, or the actual absolute project directory. Check that entry and output exist relative to it. An HTTPS URL without credentials, query or fragment is also supported. Do not invent output folders, authorship, required assistants or automation. Optional fields can be omitted.
+4. Workflow steps are ordered instructions. Use title for the action, tool for the tool id, agent only if known, prompt for reusable editable text and file for a project-relative document. Do not infer dependency from proximity. Do not execute steps.
+
+Example structure only, never register this example.
 
 ```json
-{
-  "id": "reading-list-57b8fdab",
-  "name": "阅读清单",
-  "purpose": "将文章按主题分组，导出本周要读的清单。",
-  "category": "阅读",
-  "entry": "index.html",
-  "output": "reports",
-  "creator": "Codex",
-  "handoff": "入口在 index.html，分组逻辑在 list.js。用 sample.txt 核对重复链接和中文标题。"
-}
+{"tools":[{"id":"notes-3187a","root":"C:/Example/Notes","name":"Notes","purpose":"Review weekly notes","entry":"index.html","skills":[],"schedules":[],"handoff":"Check headings in index.html."}],"workflows":[{"id":"weekly-3187a","name":"Weekly review","steps":[{"title":"Review notes","tool":"notes-3187a","file":"guide.md"}]}]}
 ```
 
-Required keys are id, name and purpose. Optional entry is one existing project-relative file (.html, .htm, .exe, .py or .pyw without arguments) or a public https URL without credentials, query or fragment. Omit when uncertain. Optional output is an existing relative directory. Only include creator if known. Optional skills and schedules are arrays of exact installed skill names and original schedule names. Optional requires is a list of known required runtime names such as python, node or git. Put maintenance clues and a checkable test in handoff. Never claim a file or schedule exists without checking. Do not include shell commands. Validate the saved JSON and paths. Do not commit without permission.
-
-LocalDesk reads these records from known projects and folders the user associates. If you cannot verify discovery, report the folder and the action 添加工具 → 选择项目文件夹. Never claim registration was confirmed in the UI without evidence.
+Use letters, digits, underscores and hyphens for ids. Avoid duplicate registrations. Preserve existing portable localdesk.tool.json files in project roots. Update an existing portable record there only when authorized, keeping its id and relative paths and excluding private information. For a project-only sandbox, report the missing write access and offer a portable record for a known folder. Verify saved JSON and file paths. Report only confirmed updates, skipped items and specific blockers.

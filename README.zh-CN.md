@@ -1,45 +1,33 @@
-# LocalDesk 3 · 我的 AI 工具库
+# LocalDesk
 
-上个月让 AI 做的工具，今天还能找到、打开、接着改。LocalDesk 把启动入口、最近成果和维护线索放在同一处。适用于 Windows x64，界面为简体中文。
+找回用 AI 做过的工具，打开上次的成果，接着改。
 
-[下载 Windows 应用](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.1/LocalDesk-Windows-x64.exe) · [便携包和校验值](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.1) · [English](README.md)
+[下载 Windows x64 版](https://github.com/muzy7810/LocalDesk/releases/download/v3.0.0-beta.2/LocalDesk-Windows-x64.exe) · [便携包和校验值](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.2) · [English](README.md)
 
-![工具库中选中文字计数器，右侧可打开页面、定位结果或继续修改](docs/home.png)
+![从会议笔记提取待办，再让 Codex 加上计数](docs/demo.gif)
 
-截图中的三个小工具是在独立测试目录中创建和使用的。安装后只显示本机已登记的工具与可识别的工作流。
+## 第一次使用
 
-## 第一次打开
+1. 双击 EXE，软件会安装在当前用户目录，在浏览器打开本机界面。安装包尚未签名。也可解压 ZIP 后双击 `LocalDesk.cmd`。工具库无需配置密钥或安装 Python。
+2. 点击「复制整理指令」，发给平时能读写文件的 AI 助手。助手按项目线索核对用途和入口，写入私人登记文件。保持 LocalDesk 开启，保存后工具和工作流会自动出现。
+3. 按 Ctrl+K 搜索用途。打开工具、查看成果，或通过「继续维护」编辑交接内容，复制给助手。检测到支持的 Codex 命令行时也可直接打开。
 
-1. 双击 EXE，应用会解压到当前用户的 LocalAppData 目录，在 Edge 独立窗口或默认浏览器中打开。无需安装 Python。Beta 尚未签名，Windows 可能提示风险。也可以完整解压 ZIP 后双击 LocalDesk.cmd，使用期间保留命令窗口。
-2. 查看「我的工具」和「发现项目」。有 README 的旧项目可交给已登录的 Codex 整理，先查看生成的用途和入口，再点「加入」。也可以选择项目文件夹。没有助手时仍可管理工具、开启本地网页或查看文件。
-3. 按 Ctrl K 搜索，回车打开。点工具名称可定位最近文件、查看计划和项目位置。点星标收藏，在「•••」中分类或隐藏。隐藏可以从「发现项目」恢复。
-4. 在「添加工具」中给常用助手安装[登记技能](skills/localdesk-register/SKILL.md)。在新对话中告诉它「把这个工具加入 LocalDesk，以后改完同步更新」。助手需能在项目目录中写文件。安装技能不会启用定时器或后台钩子，平台未主动选用技能时请点名调用 localdesk-register。
+[工具库截图](docs/home.png) · [工作流截图](docs/workflow.png) · [登记技能与格式](skills/localdesk-register/SKILL.md)
 
-## 登记一次，跟着项目走
+演示由隔离项目的实操画面剪辑而成。测试时给 Codex 提供了示例源码并指定输出文件。实际发现范围取决于助手权限，纯聊天助手无法写入登记文件。
 
-助手将用途、相对入口、成果目录、创建者和维护线索写进项目根目录的 `localdesk.tool.json`。只有 id、name 和 purpose 必填。项目内不要写入隐私、密钥或绝对路径。更新时保留原 id。
+## 常见问题
 
-```json
-{
-  "id": "reading-list-57b8fdab",
-  "name": "阅读清单",
-  "purpose": "按主题整理本周阅读材料。",
-  "entry": "index.html",
-  "output": "reports",
-  "handoff": "用 sample.txt 检查重复链接。"
-}
-```
+**没有助手怎么办？** 在「发现项目」查看支持范围内的项目、技能和计划，也可选择文件夹。拖入时优先匹配已发现的目录，无法确定路径时会打开系统选择器。
 
-- 点击「刷新」重新检查近期助手项目、常见项目目录和已关联位置。发现范围有限，未出现时选择项目文件夹或其上一级目录。只有项目线索的目录留在「发现项目」。已登记项目移动后可以重新关联。同编号的并存副本会提示冲突。
-- 支持 HTTPS、独立 HTML、无参数 EXE 与 Python 文件，以及打开项目目录。启动 Python 工具需要本机另有 Python 及其依赖。首次运行程序或入口文件改变时核对路径。登记文件不能提供任意命令。只打开你信任的内容，项目依赖和网页脚本仍可能有外部行为。
-- 小于 32,000 字节的独立 UTF-8 HTML 可交给 Codex 修改。预览不运行脚本，确认后替换，保留上一次备份，可从「•••」恢复。实际交互请打开新版验证。多文件项目可在原目录启动 Codex 命令行，带上维护线索和你的要求。可能需要确认项目信任或登录。打开命令行并不代表改动已完成。
-- 「请 AI 出方案」只处理文本。工作流、技能和定时计划保留在「更多资源」。Codex 与 DeepSeek 原计划只读。Windows 和 GitHub 部分原计划可启停或触发，WorkBuddy 开关依赖兼容的已登录客户端。启动原计划可能产生外部操作。调度返回码不代表业务成功。私有脚本台账需要另行适配。
+**以后如何更新？** 可在设置安装登记技能，交代助手在维护后沿用原编号更新。重复写入同一文件会替换该批登记，可在设置撤销最近一次。工作流按步骤展示工具、提示词和文件，由你逐步使用。历史按工具和日期汇总，有批次编号时分批显示。
 
-## 隐私与升级
+**会自动运行吗？** 登记时不会启动业务。可打开可信的本地网页、HTTPS 链接和目录。Python 工具需要自己的运行环境。可执行入口首次运行或文件变化后需要确认。成功启动不代表业务完成。原有计划仅读取。
 
-- 本机服务只监听 127.0.0.1。索引、任务、输入、结果和备份以明文存放在用户目录 Documents/LocalDesk-Private/desk-3。保留原来的项目文件和数据目录。升级前请结束正在运行的任务，首次启动从 Beta 2 或 Beta 1 复制项目和成果。旧版和新版之后各自保存，避免同时触发同一原计划。[回到 2.0 Beta 2](https://github.com/muzy7810/LocalDesk/releases/tag/v2.0.0-beta.2)。
-- 发现时会读取本机助手索引、技能与计划，并通过已登录的 gh 查询已登记仓库或最多 15 个自有仓库。LOCALDESK_NO_IMPORT=1 可关闭默认发现，已关联的工具保留。
-- 无需常驻模型。使用 AI 时可能产生费用。整理旧项目会向 Codex 发送 README 前 8 KB 和可启动文件名。网页修改发送入口源码和维护线索。项目接手会打开有本地项目访问能力的 Codex。文本任务将输入、技能及已有成果交给所选助手。避免发送敏感内容。
-- [Codex CLI](https://github.com/openai/codex) 需可用的 codex.exe 和已登录账号。DeepSeek Harness 适配默认安装的兼容桌面版本。WorkBuddy 文本任务使用独立的腾讯命令行组件，详见[旧版接入说明](https://github.com/muzy7810/LocalDesk/blob/v2.0.0-beta.2/README.zh-CN.md#接入助手)。安装登记技能只复制技能文件，是否加载取决于各平台。
+**隐私与回退。** 数据以明文存放在用户文档目录下的 `LocalDesk-Private/desk-32`，请留意云盘同步。整理指令含本机路径和资源名称，发送前请检查，助手服务商可能处理这些信息。已连接的服务、外部网站和打开的工具可能联网。首次升级复制支持的旧数据，[上一版](https://github.com/muzy7810/LocalDesk/releases/tag/v3.0.0-beta.1) 仍可使用原数据，新修改不会同步回旧版。
 
-[MIT 许可](LICENSE)适用于源码，随附运行时的许可在 runtime 目录。
+## 参与开发
+
+Windows 和 Python 3.12 下安装 `requirements.txt`，运行 `python preview.py`。测试用 `python -m unittest discover -s tests`，构建用 `python build.py`，需要 Pillow、.NET Framework 编译器和网络。提交问题或改动时请附复现步骤及脱敏截图，避免提交私人登记文件。
+
+采用 [MIT 许可证](LICENSE)。Windows 包的 runtime 目录附带 Python 与 pywin32 各自的许可。
