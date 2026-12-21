@@ -6,6 +6,18 @@
 
 **3.0 Beta 6** · English / 简体中文 · No API key required
 
+## Set up with an AI assistant
+
+Copy this request to an assistant that can download files, run apps, and read and write local files.
+
+```text
+Download the latest compatible Windows x64 build from
+https://github.com/muzy7810/LocalDesk/releases
+Set it up, create a desktop shortcut, and launch LocalDesk.
+Follow “Organize with AI” to register my skills, projects, workflows, and results.
+Preserve existing data, skip business tasks, and leave the workspace open.
+```
+
 ![LocalDesk walkthrough using sample data](docs/demo.gif)
 
 ## Quick start
