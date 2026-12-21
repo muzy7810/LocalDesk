@@ -7,7 +7,6 @@ from storage import encode, need
 
 ASSETS = {
     "/shelf.js": ("shelf.js","text/javascript"),
-    "/shelf.css": ("shelf.css","text/css"),
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/app.css": ("app.css", "text/css"),

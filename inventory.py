@@ -57,7 +57,7 @@ def skills(roots, extra, issues, excluded=(), known=None):
     seen = set()
     projects = set()
 
-    def add(p, host, kind, disabled=False):
+    def add(p, host, kind, disabled=False, origin="", provider="", cached=False):
         try:
             if not p.is_file():
                 return
@@ -66,7 +66,7 @@ def skills(roots, extra, issues, excluded=(), known=None):
                 path.is_relative_to(x) for x in excluded
             ):
                 return
-            pair = (str(p).casefold(), host)
+            pair = (str(path).casefold(), host.split(" · ")[0])
             if pair in seen:
                 return
             seen.add(pair)
@@ -83,10 +83,21 @@ def skills(roots, extra, issues, excluded=(), known=None):
                     copies=[],
                 ),
             )
+            header = text.partition("\n---\n")[0] if text.startswith("---\n") else ""
+            repo = re.search(
+                r"""(?m)^\s*(?:official_repository|repository|homepage):\s*['"]?(https://github\.com/[\w.-]+/[\w.-]+)""",
+                header,
+            )
+            if repo:
+                origin = repo[1]
             group["copies"].append(
                 dict(
                     path=str(p),
                     host=host,
+                    origin=origin,
+                    provider=provider,
+                    cached=cached,
+                    description=desc[:320],
                     kind=kind,
                     disabled=bool(disabled),
                     hash=digest(text.encode()),
@@ -103,7 +114,15 @@ def skills(roots, extra, issues, excluded=(), known=None):
 
     for host, p in HOSTS.items():
         folder(p / "skills", host, "个人")
-        folder(p / "skills/.system", host, "内置")
+        folder(
+            p / "skills/.system",
+            host,
+            (
+                "内置"
+                if (p / "skills/.system/.codex-system-skills.marker").is_file()
+                else "个人"
+            ),
+        )
     for r in roots:
         if r.get("kind") == "skills":
             p = Path(r["path"])
@@ -127,14 +146,17 @@ def skills(roots, extra, issues, excluded=(), known=None):
                         add(
                             p,
                             "WorkBuddy",
-                            "个人" if source == "userSettings" else "内置",
+                            "内置" if source in ("builtin", "connector") else "个人",
                             disabled,
                         )
-                        if disabled:
+                        if source:
                             for g in items.values():
                                 for c in g["copies"]:
                                     if c["path"] == str(p):
-                                        c["disabled"] = True
+                                        c["disabled"] = bool(disabled)
+                                        c["provider"] = source
+                                        if source in ("builtin", "connector"):
+                                            c["kind"] = "内置"
         except (OSError, sqlite3.Error, ValueError, KeyError):
             issues.append(host + " 项目索引读取失败")
     for base in [
@@ -191,8 +213,58 @@ def skills(roots, extra, issues, excluded=(), known=None):
     for host, p in HOSTS.items():
         cache = p / "plugins/cache"
         if cache.is_dir():
+
+            def manifest(name):
+                try:
+                    data = read_json(p / "plugins" / name)
+                    return data if isinstance(data, dict) else {}
+                except (ValueError, OSError):
+                    return {}
+
+            markets = manifest("known_marketplaces.json")
+            builtin = {
+                (v.get("marketplaceName"), v.get("name"))
+                for v in manifest("configured-plugins.json").get(
+                    "builtInMarketPlugins", []
+                )
+                if isinstance(v, dict)
+            }
+            installed = manifest("installed_plugins.json").get("plugins", {})
+            paths = (
+                {
+                    Path(v["installPath"])
+                    for rows in installed.values()
+                    if isinstance(rows, list)
+                    for v in rows
+                    if isinstance(v, dict) and isinstance(v.get("installPath"), str)
+                }
+                if isinstance(installed, dict)
+                else set()
+            )
             for f in cache.glob("*/*/*/skills/*/SKILL.md"):
-                add(f, host + " · " + f.parents[3].name, "插件")
+                market, plugin = f.relative_to(cache).parts[:2]
+                meta = markets.get(market) or {}
+                system = (
+                    (market, plugin) in builtin
+                    or (
+                        isinstance(meta, dict)
+                        and (
+                            meta.get("isBuiltIn") is True
+                            or meta.get("type") == "provider"
+                        )
+                    )
+                    or (
+                        host == "Codex"
+                        and market in ("openai-bundled", "openai-primary-runtime")
+                    )
+                )
+                add(
+                    f,
+                    host,
+                    "内置" if system else "插件",
+                    provider=market + "/" + plugin,
+                    cached=not system and f.parents[2] not in paths,
+                )
     return sorted(
         items.values(),
         key=lambda g: (

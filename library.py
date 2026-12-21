@@ -22,6 +22,25 @@ def local(p):
     )
 
 
+DOCUMENTS = {
+    ".docx",
+    ".xlsx",
+    ".pptx",
+    ".md",
+    ".txt",
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".csv",
+    ".html",
+    ".mp4",
+    ".wav",
+    ".mp3",
+}
+
+
 def inside(root, name):
     p = Path(name)
     need(
@@ -129,20 +148,26 @@ def describe(data, root):
             files = [
                 f
                 for f in out.iterdir()
-                if not f.is_symlink() and f.is_file() and not f.name.startswith(".")
+                if not f.is_symlink()
+                and f.is_file()
+                and not f.name.startswith((".", "~", "_tmp"))
+                and f.suffix.lower() in DOCUMENTS
             ]
-            for f in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)[:4]:
+            for f in sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)[:40]:
                 d["latest"].append(f.name)
         else:
             d["outputIssue"] = "尚未找到成果目录"
     return d
 
 
-PREVIOUS = "56372e30be945097dfeb1ff3bdb8f82507137dc86cd61e5df313722e66c5e950"
+PREVIOUS = {
+    "ca807f67164af7332e4109e032762d49f122e58d6d78664e53f7e87909def2fa",
+    "56372e30be945097dfeb1ff3bdb8f82507137dc86cd61e5df313722e66c5e950",
+}
 
 
 def skill_installed(path):
-    return path.is_file() and digest(path.read_bytes()) != PREVIOUS
+    return path.is_file() and digest(path.read_bytes()) not in PREVIOUS
 
 
 class Library:
@@ -282,7 +307,7 @@ class Library:
             name: skill_installed(home / "skills/localdesk-register/SKILL.md")
             for name, home in inventory.HOSTS.items()
             if name in ("Codex", "DeepSeek", "WorkBuddy", "Claude")
-            and (home.is_dir() or name == "Codex")
+            and (home.is_dir() or (name == "Codex" and codex_run.executable()))
         }
 
     def open(self, x, b):
@@ -453,10 +478,14 @@ class Library:
                 dest = inventory.HOSTS[key] / "skills/localdesk-register/SKILL.md"
                 if dest.exists():
                     need(
-                        digest(dest.read_bytes()) == PREVIOUS and not dest.is_symlink(),
+                        digest(dest.read_bytes()) in PREVIOUS and not dest.is_symlink(),
                         "保留已有自定义技能",
                     )
-                    atomic(self.root / "register-v1.md", dest.read_bytes())
+                    atomic(
+                        self.root
+                        / ("register-" + digest(dest.read_bytes())[:10] + ".md"),
+                        dest.read_bytes(),
+                    )
                     atomic(dest, GUIDE.read_bytes())
                     return self.scan()
                 dest.parent.mkdir(exist_ok=True, parents=True)
@@ -489,7 +518,7 @@ class Library:
             else:
                 raise ValueError("未知操作")
             self.save()
-            return self.scan()
+            return {} if op == "shelf-pref" else self.scan()
 
     def ask(self, prompt):
         need(self.working.acquire(False), "正在处理另一份修改")

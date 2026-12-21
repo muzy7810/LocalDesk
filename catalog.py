@@ -13,14 +13,14 @@ def flow(raw):
 
     def fields(row, names):
         need(isinstance(row, dict), "Invalid record")
-        out = {k: row.get(k, "") for k in names.split()}
+        out = {k: row.get(k) if row.get(k) is not None else "" for k in names.split()}
         need(
             all(isinstance(v, str) and len(v) <= 8000 for v in out.values()),
             "Invalid text",
         )
         return out
 
-    f = fields(raw, "id name purpose")
+    f = fields(raw, "id name purpose work")
     need(SLUG.fullmatch(f["id"]) and f["name"].strip(), "Invalid name")
     f["steps"] = [fields(s, "title tool agent prompt file") for s in steps]
     need(all(s["title"].strip() for s in f["steps"]), "Missing step")
@@ -50,11 +50,18 @@ class Catalog:
         for row in result["candidates"]:
             row["ref"] = "project-" + identifier(row["path"])
         before = len(refs)
-        refs.update({r["ref"]: r["path"] for r in result["candidates"][:60]})
+        refs.update({r["ref"]: r["path"] for r in result["candidates"]})
         if len(refs) != before:
             self.save()
         changed = False
-        files = sorted(self.inbox.glob("*.json"), key=lambda f: f.stat().st_mtime_ns)
+
+        def modified(path):
+            try:
+                return path.stat().st_mtime_ns
+            except OSError:
+                return 0
+
+        files = sorted(self.inbox.glob("*.json"), key=modified)
         for p in files:
             try:
                 need(
@@ -77,12 +84,24 @@ class Catalog:
                     describe(x, root)
                     tools.append(dict(x, root=str(root)))
                 flows = [flow(v) for v in doc.get("workflows", [])]
-                need(tools or flows, "Empty")
+                links = doc.get("links", {})
+                need(isinstance(links, dict), "Invalid links")
+                for key, row in links.items():
+                    need(
+                        isinstance(row, dict)
+                        and all(isinstance(v, str) for v in row.values()),
+                        "Invalid link",
+                    )
+                need(tools or flows or links, "Empty")
                 c["ignore"].pop(p.name, None)
                 previous = c["batches"].get(p.name)
                 c["undo"] = [p.name, h, previous]
                 c["batches"][p.name] = dict(
-                    hash=h, tools=tools, flows=flows, stamp=p.stat().st_mtime_ns
+                    hash=h,
+                    tools=tools,
+                    flows=flows,
+                    links=links,
+                    stamp=p.stat().st_mtime_ns,
                 )
                 changed = True
             except (
@@ -98,34 +117,59 @@ class Catalog:
             self.save()
         items = self.lib.items
         flows = {}
+        links = {}
+        aliases = {}
         for batch in sorted(c["batches"].values(), key=lambda b: b["stamp"]):
+            links.update(batch.get("links", {}))
             for v in batch["tools"]:
                 k = "tool:" + v["id"].lower()
                 try:
                     x = describe(v, Path(v["root"]))
                     if k in items and items[k]["source"] != "AI":
                         continue
-                    if any(
-                        i["key"] != k
-                        and Path(i["root"]) == Path(x["root"])
-                        and i["entry"] == x["entry"]
-                        for i in items.values()
-                    ):
+                    duplicate = next(
+                        (
+                            i
+                            for i in items.values()
+                            if i["key"] != k
+                            and Path(i["root"]) == Path(x["root"])
+                            and i["entry"] == x["entry"]
+                        ),
+                        None,
+                    )
+                    if duplicate:
+                        aliases[k] = duplicate["key"]
                         continue
                     items[k] = dict(x, source="AI")
                 except (OSError, ValueError, RuntimeError):
                     issues.append(v["name"])
             for f in batch["flows"]:
-                flows[f["id"]] = f
+                flows[f["id"].casefold()] = f
         for k, x in items.items():
             overrides = c["edits"].get(k, {})
             x.update(overrides)
             if x.get("outputIssue"):
                 x["latest"] = []
         flows.update(c["flows"])
+        from datetime import datetime
+
+        times = {}
+        for x in items.values():
+            for name in x["latest"]:
+                path = Path(x["root"]) / x["output"] / name
+                try:
+                    times[str(path).lower()] = datetime.fromtimestamp(
+                        path.stat().st_mtime
+                    ).isoformat()
+                except OSError:
+                    pass
         result.update(
+            times=times,
+            edits=c["edits"],
             items=list(items.values()),
             workflows=flows,
+            links=links,
+            aliases=aliases,
             merged=c["merge"],
             prefs=c["prefs"],
             inbox=str(self.inbox),

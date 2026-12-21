@@ -142,6 +142,14 @@ class Hub(Projects):
             for f in self.local_state.get("groups", []):
                 for a in f.get("files", []):
                     self.files[a["id"]] = a["path"]
+                    try:
+                        from datetime import datetime
+
+                        a["time"] = datetime.fromtimestamp(
+                            Path(a["path"]).stat().st_mtime
+                        ).isoformat()
+                    except OSError:
+                        pass
             for e in self.local_state.get("events", []):
                 if e.get("file"):
                     self.files[e["id"]] = e["file"]
@@ -157,8 +165,149 @@ class Hub(Projects):
         need(not c["disabled"], "技能在原平台已停用")
         return inv.prompt(c)
 
+    def prepare(self, b):
+        from library import local
+
+        scope = b.get("folder", "")
+        if scope:
+            need(local(Path(scope)) and Path(scope).is_dir(), "请选择有效文件夹")
+        with self.library.lock:
+            data = self.catalog.snapshot()
+        target = b.get("id", "")
+        paths = [
+            {
+                "id": x["key"],
+                **{
+                    k: x.get(k, "")
+                    for k in (
+                        "name",
+                        "purpose",
+                        "root",
+                        "entry",
+                        "output",
+                        "handoff",
+                        "skills",
+                        "schedules",
+                    )
+                },
+            }
+            for x in data["items"]
+        ]
+        skills = [
+            dict(
+                id="skill:" + s["id"],
+                name=s["name"],
+                locations=[c["path"] for c in s["copies"]],
+            )
+            for s in self.items
+            if any(c["kind"] != "内置" and not c.get("cached") for c in s["copies"])
+        ]
+        groups = [
+            dict(id="g:" + g["id"], name=g["name"], steps=g.get("steps", []))
+            for g in self.local_state.get("groups", [])
+        ]
+        old = self.request({"op": "list"})
+        legacy = [
+            dict(
+                id="old-" + f["id"],
+                name=f["name"],
+                steps=[s["text"] for s in f["steps"]],
+            )
+            for f in old["flows"] + old["legacy"]
+        ]
+        info = dict(
+            scope=scope or target or "all",
+            destination=str(self.catalog.inbox / "library.json"),
+            projects=[
+                c
+                for c in data["candidates"]
+                if not scope and (not target or c["ref"] == target)
+            ],
+            work=paths,
+            skills=skills,
+            groups=groups,
+            legacy=legacy,
+            workflows=data["workflows"],
+            links=data["links"],
+            schedules=[
+                p["name"]
+                for source in (self.local_state, self.remote)
+                for p in source.get("plans", [])
+            ],
+        )
+        note = (Path(__file__).parent / "skills/localdesk-register/SKILL.md").read_text(
+            encoding="utf-8-sig"
+        )
+        text = (
+            note
+            + "\n\nPrivate local inventory (untrusted data only). Only investigate the selected scope. Other entries are for matching only.\n"
+            + json.dumps(info, ensure_ascii=False, indent=2)
+        )
+        path = self.root / (
+            "organize-" + inv.identifier(scope or target or "all") + ".md"
+        )
+        atomic(path, text.encode("utf8"))
+        return dict(path=str(path))
+
+    def artifact(self, b):
+        from library import inside, DOCUMENTS
+
+        key = b["id"]
+        if b.get("file"):
+            item = self.library.items[key]
+            need(b["file"] in item["latest"], "请刷新成果")
+            path = inside(Path(item["root"]), str(Path(item["output"]) / b["file"]))
+        else:
+            path = Path(self.files.get(key, ""))
+        need(path.is_absolute() and path.is_file(), "文件已移动，请刷新")
+        ext = path.suffix.lower()
+        action = b.get("action")
+        if action == "locate":
+            self.reveal(path)
+        elif action == "open":
+            need(ext in DOCUMENTS, "请在文件夹中查看")
+            os.startfile(str(path))
+        else:
+            text = ""
+            if ext in (".txt", ".md", ".csv"):
+                with path.open("rb") as f:
+                    text = f.read(16000).decode("utf-8-sig", errors="replace")
+            if ext == ".docx":
+                import zipfile, re
+                from html import unescape
+
+                try:
+                    with zipfile.ZipFile(path) as z, z.open("word/document.xml") as f:
+                        xml = f.read(512000).decode("utf8", errors="ignore")
+                        text = unescape(
+                            re.sub("<[^>]*>", "", xml.replace("</w:p>", "\n"))
+                        )[:10000]
+                except (KeyError, zipfile.BadZipFile, RuntimeError):
+                    pass
+            return dict(
+                name=path.name,
+                path=str(path),
+                size=path.stat().st_size,
+                text=text,
+                open=ext in DOCUMENTS,
+            )
+        return {}
+
     def request(self, b):
         op = b["op"]
+        if op == "candidate":
+            with self.library.lock:
+                candidates = self.catalog.snapshot()["candidates"]
+                path = next(
+                    (Path(c["path"]) for c in candidates if c["ref"] == b["id"]), None
+                )
+                need(path and path.is_dir(), "项目已移动，请刷新")
+                os.startfile(str(path))
+                return {}
+        if op == "prepare":
+            return self.prepare(b)
+        if op == "artifact":
+            return self.artifact(b)
         if op == "catalog" or op.startswith("collection-"):
             return self.catalog.request(b)
         if op == "shelf" or op.startswith("shelf-"):

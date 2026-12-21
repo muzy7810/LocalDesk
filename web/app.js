@@ -1,12 +1,7 @@
-let draft = [],
-  target,
-  flowId,
-  path,
-  loading = false;
-const byId = (k) => flows.find((f) => f.id === k);
 function navigate(p, k = "") {
   page = p;
   selected = k;
+  source = host = "";
   q = tab = historyTool = from = to = "";
   modal.close();
   render();
@@ -26,74 +21,6 @@ async function update(op, args) {
   if (!lib.prefs) lib = await api("catalog");
   modal.close();
   render();
-}
-function promptBox(s, x) {
-  target = x;
-  show(
-    T("编辑提示词", "Edit prompt"),
-    field(T("交给常用助手", "Send to your assistant"), "text", s, true) +
-      "<footer>" +
-      (x?.root && local.engines?.Codex
-        ? B("codex", T("用 Codex 打开", "Open in Codex"))
-        : "") +
-      P("copy", T("复制提示词", "Copy prompt")) +
-      "</footer>",
-  );
-}
-function editSteps() {
-  $("#steps").innerHTML = draft
-    .map(
-      (s, i) =>
-        '<fieldset><div class="bar"><b>' +
-        T("步骤 ", "Step ") +
-        (i + 1) +
-        "</b><div>" +
-        (i ? B("up", "↑", i) : "") +
-        (i < draft.length - 1 ? B("down", "↓", i) : "") +
-        (draft.length > 1 ? B("remove", "×", i) : "") +
-        "</div></div>" +
-        field(T("要做什么", "Action"), "title", s.title) +
-        pick(
-          "tool",
-          [
-            ["", T("关联工具（可选）", "Link a tool (optional)")],
-            ...tools.map((x) => [x.key, x.name]),
-          ],
-          tool(s.tool) ? s.tool : "tool:" + s.tool,
-        ) +
-        field(T("助手", "Assistant"), "agent", s.agent) +
-        field(T("提示词", "Prompt"), "prompt", s.prompt, true) +
-        field(T("项目内文件", "File relative to project"), "file", s.file) +
-        "</fieldset>",
-    )
-    .join("");
-}
-function collect() {
-  draft = [...document.querySelectorAll("fieldset")].map((el) =>
-    Object.fromEntries(
-      [...el.querySelectorAll("[name]")].map((e) => [e.name, e.value]),
-    ),
-  );
-}
-function pin(p) {
-  path = p;
-  show(
-    T("加入工具库", "Add tool"),
-    "<p>" +
-      E(p) +
-      "</p>" +
-      field(T("名称", "Name"), "name", p.split(/[\\/]/).pop()) +
-      field(T("用途", "Purpose"), "purpose") +
-      field(
-        T(
-          "启动文件或 HTTPS 网址，留空打开目录",
-          "Entry file or HTTPS URL. Leave blank for folder.",
-        ),
-        "entry",
-      ),
-    T("加入", "Add"),
-  );
-  $("form").id = "pin";
 }
 async function refresh() {
   if (loading) return;
@@ -117,207 +44,304 @@ async function refresh() {
     loading = false;
   }
 }
+
+async function recent(id) {
+  await api("shelf-pref", { field: "recent", id });
+  lib = await api("catalog");
+  if (page === "home" && !modal.open) render();
+}
+async function transfer(direct) {
+  const goal = $("dialog textarea").value.trim(),
+    x = tool(target);
+  const note = await api("prepare", { id: target, folder: scope });
+  const text = [
+    T("请读取本机整理说明", "Please read the local brief") +
+      "「" +
+      note.path +
+      "」",
+    x
+      ? T("请修改", "Update") + "「" + x.name + "」"
+      : scope
+        ? T("请只整理指定文件夹。", "Organize only the selected folder.")
+        : T(
+            "请整理我的 AI 工作、项目和技能。",
+            "Organize my AI work, projects and skills.",
+          ),
+    goal,
+    T(
+      "核实后更新 LocalDesk，保留原有内容。",
+      "Verify and update LocalDesk while preserving existing records.",
+    ),
+  ].join("\n");
+  if (direct) {
+    await api("shelf-codex", { id: x.key, root: x.root, goal: text });
+    modal.close();
+    say(T("请在 Codex 中继续", "Continue in Codex"));
+  } else {
+    modal.close();
+    await copy(text);
+  }
+}
 async function action(a, k) {
   const x = tool(k),
-    s = tool(selected),
-    n = Number(k);
+    s = skill(k);
   switch (a) {
     case "go":
       return navigate(k);
     case "close":
-      modal.close();
-      return;
+      return modal.close();
     case "refresh":
       await refresh();
-      return say(T("已刷新本机资料", "Local data refreshed"));
-    case "later":
-      return update("collection-pref", { id: "welcome", value: true });
+      return say(T("已刷新", "Refreshed"));
     case "tab":
       tab = k;
+      source = host = "";
       selected = "";
-      return draw();
-    case "select":
-      selected = k;
       draw();
-      if (innerWidth < 960) $("#panel").scrollIntoView();
       return;
-    case "see":
-      return navigate("tools", k);
-    case "workflow":
-      return navigate("flows", k);
+    case "select": {
+      const p = s ? "skills" : "work";
+      modal.close();
+      if (x && hidden(k)) {
+        navigate(p);
+        tab = "hidden";
+        selected = k;
+        draw();
+        return;
+      }
+      if (page !== p) {
+        navigate(p, k);
+        if (s) {
+          source = "any";
+          selected = k;
+          draw();
+        }
+      } else {
+        selected = k;
+        draw();
+      }
+      if (innerWidth <= 850) $("#panel")?.scrollIntoView();
+      else if ($("#panel")?.getBoundingClientRect().top > innerHeight - 160)
+        $("#panel").scrollIntoView();
+      return;
+    }
     case "star":
-    case "hide":
-      return update("shelf-pref", {
-        field: a === "star" ? "stars" : "hidden",
-        id: k,
-      });
+    case "hide": {
+      const hide = a === "hide",
+        undo = hide && !hidden(k);
+      if (hide) $("#toast").hidden = true;
+      await update("shelf-pref", { field: hide ? "hidden" : "stars", id: k });
+      return say(
+        hide
+          ? undo
+            ? T("已隐藏", "Hidden")
+            : T("已恢复", "Restored")
+          : star(k)
+            ? T("已收藏", "Saved")
+            : T("已取消收藏", "Removed from favorites"),
+        undo ? k : "",
+      );
+    }
     case "undo":
-      return update("collection-undo");
+      await update("collection-undo");
+      return say(T("已撤销", "Undone"));
     case "unmerge":
       return update("collection-merge", { id: k, target: "" });
     case "install":
       await update("shelf-install", { id: k });
-      return say(T("请在助手的新对话中使用", "Use in a new assistant chat"));
-    case "add":
+      return say(T("请在新对话中使用", "Use in a new conversation"));
+    case "ai":
+      target = k;
+      scope = "";
       show(
-        T("添加工具", "Add tool"),
-        P("organize", T("让 AI 帮我整理", "Organize with AI")) +
-          B("go", T("发现项目", "Discover"), "discover") +
-          B("folder", T("选择文件夹", "Choose folder")),
-      );
-      return;
-    case "organize":
-      show(
-        T("让 AI 帮我整理", "Organize with AI"),
-        "<p>" +
+        x
+          ? T("让 AI 修改 · ", "Edit with AI · ") + x.name
+          : T("让 AI 整理", "Organize with AI"),
+        (x
+          ? ""
+          : '<div class="buttons">' +
+            B("scope", T("整台电脑", "This computer"), "", "active") +
+            B("scope", T("指定文件夹", "Choose folder"), "folder") +
+            '</div><small id="scope"></small>') +
+          '<textarea rows="4" maxlength="900" placeholder="' +
+          (x
+            ? T("希望怎样改？", "What would you like to change?")
+            : T(
+                "有特别想整理的内容吗？（可选）",
+                "Any specific requests? (optional)",
+              )) +
+          '"></textarea><small>' +
           T(
-            "把指令发送给常用助手。包含本机项目位置，登记结果会自动出现。",
-            "Send this to your assistant. It includes local project paths. Registered tools will appear automatically.",
+            "复制后发给能读写本机文件的助手。",
+            "Send to an assistant with local file access.",
           ) +
-          "</p>" +
-          field("", "text", organize(), true) +
-          P("copyOrg", T("复制整理指令", "Copy instructions")),
+          "</small><footer>" +
+          (x?.root && !x.candidate && local.engines?.Codex === "已登录"
+            ? B("direct", T("在 Codex 中打开", "Open in Codex"))
+            : "") +
+          P("transfer", T("复制指令", "Copy instructions")) +
+          "</footer>",
       );
+      $("dialog textarea").focus();
       return;
-    case "copyOrg":
-      await copy($("dialog[open] textarea")?.value || organize());
+    case "scope": {
+      const v = k ? (await api("folder")).path : "";
+      if (k && !v) return;
+      scope = v;
+      $("#scope").textContent = v;
+      document
+        .querySelectorAll("[data-a=scope]")
+        .forEach((b) => b.classList.toggle("active", b.dataset.k === k));
       return;
+    }
+    case "transfer":
+    case "direct":
+      return transfer(a === "direct");
     case "folder": {
-      const p = (await api("folder")).path;
-      if (!p) return;
-      lib = await api("shelf-folder", { id: p });
-      lib = await api("catalog");
-      const found = lib.items.find(
-        (x) => same(x.root, p) || x.root.startsWith(p + "\\"),
-      );
-      if (found) return navigate("tools", found.key);
-      return pin(p);
+      const id = (await api("folder")).path;
+      if (!id) return;
+      await update("shelf-folder", { id });
+      return navigate("work", tools.find((t) => same(t.root, id))?.key);
     }
-    case "pin":
-      return pin(lib.candidates[n].path);
-    case "menu":
-      target = x;
-      show(
-        T("整理工具", "Organize tool"),
-        field(T("名称", "Name"), "name", x.name) +
-          field(T("用途", "Purpose"), "purpose", x.purpose) +
-          field(T("分类", "Category"), "category", x.category) +
-          B("hide", T("隐藏", "Hide"), k) +
-          pick("merge", [
-            ["", T("合并到…", "Group under…")],
-            ...tools
-              .filter((t) => t !== x && !hidden(t.key) && !lib.merged[t.key])
-              .map((t) => [t.key, t.name]),
-          ]),
-        T("保存", "Save"),
+    case "skillCopy":
+      await copy(
+        T("请使用技能 ", "Please use the skill ") +
+          s.raw +
+          T(
+            " 帮我完成以下任务。如果当前助手没有加载该技能，请先阅读 ",
+            " for my request. If unavailable, first read ",
+          ) +
+          (
+            s.copies.find((c) => !c.disabled && host === c.agent) ||
+            s.copies.find((c) => !c.disabled && !c.cached) ||
+            s.copies[0]
+          ).path +
+          T(
+            "。请根据我的需求开始，缺少必要信息时先问我。",
+            " and ask me for missing inputs.",
+          ),
       );
-      $("form").id = "edit";
-      return;
-    case "choice":
-      if (x.g?.choices?.length)
-        return promptBox(
-          [
-            x.g.choices[0].title,
-            x.g.choices[0].skill,
-            x.g.choices[0].hint,
-          ].join("\n"),
-          x,
-        );
-      break;
-    case "prompt":
-      return promptBox(
-        [
-          T("请接着改进", "Continue working on") + " " + x.name,
-          x.purpose,
-          x.root,
-          x.entry,
-          x.handoff,
-          x.g?.steps.join("\n"),
-          T("我想改的是：", "Requested change: "),
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        x,
-      );
-    case "copy":
-      return copy($("dialog textarea").value);
-    case "codex":
-      await api("shelf-codex", {
-        id: target.key,
-        root: target.root,
-        goal: $("dialog textarea").value,
-      });
-      modal.close();
-      return say(T("请在 Codex 中继续", "Continue in Codex"));
-    case "skill":
-      return promptBox((await api("skill", { id: k })).text);
-    case "editFlow": {
-      const f = byId(k) || {};
-      flowId = k || crypto.randomUUID();
-      draft = structuredClone(f.steps || [{}]);
-      show(
-        T("编辑工作流", "Edit workflow"),
-        field(T("名称", "Name"), "name", f.name) +
-          field(T("用途", "Purpose"), "purpose", f.purpose) +
-          '<div id="steps"></div>' +
-          B("plus", T("＋ 添加步骤", "+ Add step")),
-        T("保存", "Save"),
-      );
-      $("form").id = "flow";
-      return editSteps();
+      return recent(k);
+    case "reveal":
+      await api("skill", { id: k, reveal: true });
+      return say(T("已定位技能文件", "Skill file selected"));
+    case "copyWork":
+      await copy([prompt(x), ...x.steps.map((v) => prompt(x, v))].join("\n\n"));
+      return recent(k);
+    case "copyStep":
+    case "file": {
+      const [owner, key, i] = JSON.parse(k),
+        w = tool(owner);
+      const step = (w.stepKey === key ? w : w.extras.find((f) => f.key === key))
+        .steps[i];
+      if (a === "file") {
+        await api("collection-file", {
+          id: workFor(step.tool).key,
+          file: step.file,
+        });
+        say(T("已请求打开", "Open requested"));
+      } else await copy(prompt(w, step));
+      return recent(owner);
     }
-    case "plus":
-    case "up":
-    case "down":
-    case "remove":
-      collect();
-      if (a === "plus") draft.push({});
-      else {
-        const item = draft.splice(n, 1)[0];
-        if (a !== "remove") draft.splice(n + (a === "up" ? -1 : 1), 0, item);
-      }
-      return editSteps();
-    case "stepFile":
-    case "stepPrompt": {
-      const st = byId(selected).steps[n],
-        t = tool(st.tool) || tool("tool:" + st.tool.toLowerCase());
-      if (a === "stepFile")
-        return api("collection-file", { id: t.key, file: st.file });
-      return promptBox(st.prompt, t);
-    }
-    case "files":
-      return show(
-        x.name,
-        x.files.map((f) => B("asset", f.name, f.id, "file")).join(""),
-      );
-    case "asset":
-      return api("asset", { id: k });
     case "history":
-      navigate("history");
+      navigate("results");
       historyTool = k;
+      tab = "records";
+      return draw();
+    case "all":
+      navigate("results");
+      historyTool = k;
+      tab = results.some((f) => f.work.key === k && !f.records)
+        ? ""
+        : "records";
+      return draw();
+    case "records":
+      tab = k;
       return draw();
     case "reset":
-      return navigate("history");
-    case "batch": {
-      let b = logs[n];
-      return show(
-        b.name,
-        b.rows
-          .map(
-            (e) =>
+      return navigate("results");
+    case "preview": {
+      const f = results[+k];
+      if (f.records?.length === 1) return action("receipt", f.records[0].id);
+      if (f.records)
+        return show(
+          f.name,
+          f.records
+            .map((t) =>
               line(
-                e.name,
-                date(e.time),
-                e.local
-                  ? B("receipt", T("结果", "Result"), e.id)
-                  : e.file
-                    ? B("asset", T("打开", "Open"), e.id)
-                    : "",
-              ) + (e.body ? "<p>" + E(e.body) + "</p>" : ""),
-          )
-          .join(""),
+                date(t.updated),
+                t.name,
+                B("receipt", T("查看", "View"), t.id),
+              ),
+            )
+            .join("") + B("select", f.work.name, f.work.key),
+        );
+      const r = await api("artifact", { id: f.id, file: f.file });
+      return show(
+        f.name,
+        "<small>" +
+          E(r.path) +
+          "</small>" +
+          (r.text
+            ? "<pre>" + E(r.text) + "</pre>"
+            : "<p>" +
+              E(r.name) +
+              " · " +
+              Math.ceil(r.size / 1024) +
+              " KB</p>") +
+          "<footer>" +
+          B("select", f.work.name, f.work.key) +
+          B("findFile", T("定位", "Locate"), k) +
+          (r.open ? P("openFile", T("打开", "Open"), k) : "") +
+          "</footer>",
       );
     }
+    case "openFile":
+    case "findFile": {
+      const f = results[+k];
+      await api("artifact", {
+        id: f.id,
+        file: f.file,
+        action: a === "findFile" ? "locate" : "open",
+      });
+      modal.close();
+      say(T("已请求打开", "Open requested"));
+      return recent(f.work.key);
+    }
+    case "asset":
+      await api("asset", { id: k });
+      return say(T("已请求打开", "Open requested"));
+    case "repair":
+      return show(
+        x.name,
+        empty(cn ? x.problem : "Check the entry location and dependencies.") +
+          P("ai", T("让 AI 修改", "Ask AI to edit"), k),
+      );
+    case "project":
+    case "output":
+    case "launch": {
+      if (x.candidate) {
+        await api("candidate", { id: k });
+        say(T("已请求打开", "Open requested"));
+        return recent(k);
+      }
+      const args = { id: k, part: a === "launch" ? "entry" : a };
+      const r = await api("shelf-open", args);
+      if (r.approval) {
+        if (
+          !confirm(
+            T("信任并运行这个程序？", "Trust and run this program?") +
+              "\n" +
+              r.path,
+          )
+        )
+          return;
+        await api("shelf-open", { ...args, approval: r.approval });
+      }
+      say(T("已请求打开", "Open requested"));
+      return recent(k);
+    }
+
     case "receipt": {
       const t = await api("detail", { id: k });
       return show(
@@ -345,8 +369,13 @@ async function action(a, k) {
         confirmed: true,
       });
       say(
-        T("已启动，结果将保存在历史中", "Started. Results appear in History."),
+        T(
+          "已启动，完成后可在运行记录查看",
+          "Started. Check Run history after completion.",
+        ),
       );
+      const owner = tools.find((x) => x.g?.actions?.includes(op));
+      if (owner) await recent(owner.key);
       for (let i = 0; i < 15; i++) {
         await new Promise((done) => setTimeout(done, 700));
         const t = await api("detail", { id: r.id });
@@ -359,38 +388,13 @@ async function action(a, k) {
       }
       return;
     }
-    case "repair":
-      return show(
-        x.name,
-        empty(
-          cn
-            ? x.problem
-            : "Verify the runtime and file location, then select the project again.",
-        ) + B("folder", T("重新关联", "Locate project")),
-      );
-    case "result":
-    case "launch":
-    case "project":
-    case "output": {
-      const args = {
-        id: a === "result" ? selected : k,
-        part: a === "launch" ? "entry" : a === "result" ? "output" : a,
-        file: a === "result" ? k : "",
-      };
-      const r = await api("shelf-open", args);
-      if (r.approval) {
-        if (!confirm(T("确认信任并运行？", "Trust and run?") + "\n" + r.path))
-          return;
-        await api("shelf-open", { ...args, approval: r.approval });
-      }
-      return say(T("已请求打开", "Open requested"));
-    }
   }
 }
 document.addEventListener("click", (e) => {
-  let b = e.target.closest("[data-a]");
+  const b = e.target.closest("[data-a]");
   if (b) act(() => action(b.dataset.a, b.dataset.k));
 });
+document.addEventListener("submit", (e) => e.preventDefault());
 document.addEventListener("input", (e) => {
   if (e.target.id === "search") {
     q = e.target.value;
@@ -399,61 +403,33 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   const { name, value } = e.target;
-  if (modal.open) return;
+  if (!name || modal.open) return;
   if (name === "language")
     return act(() => update("collection-pref", { id: "lang", value }));
+  if (name === "source") source = value;
+  if (name === "host") host = value;
   if (name === "tool") historyTool = value;
   if (name === "from") from = value;
   if (name === "to") to = value;
   draw();
 });
-document.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const v = Object.fromEntries(new FormData(e.target));
-  act(async () => {
-    if (!v.name?.trim()) throw Error(T("请填写名称", "Enter a name"));
-    if (e.target.id === "flow") {
-      collect();
-      if (draft.some((s) => !s.title.trim()))
-        throw Error(T("请填写步骤", "Enter each action"));
-      selected = flowId;
-      return update("collection-flow", {
-        flow: { ...v, id: flowId, steps: draft },
-      });
-    }
-    if (e.target.id === "edit") {
-      if (v.merge)
-        await api("collection-merge", { id: target.key, target: v.merge });
-      return update("collection-edit", { id: target.key, ...v });
-    }
-    if (e.target.id === "pin") {
-      await api("shelf-pin", { path, ...v });
-      lib = await api("catalog");
-      navigate("tools", lib.items.find((x) => x.root === path)?.key);
-    }
-  });
-});
 document.addEventListener("keydown", (e) => {
-  if (modal.open || !$("#search")) return;
-  if (e.ctrlKey && e.key.toLowerCase() === "k") {
+  if (modal.open) return;
+  if (e.ctrlKey && lower(e.key) === "k") {
     e.preventDefault();
+    if (!$("#search")) navigate("home");
+    if ($(".search").hidden) {
+      $("header [data-a=ai]").hidden = false;
+      $(".search").hidden = false;
+    }
     $("#search").select();
   }
   if (e.target.id === "search" && e.key === "Enter")
-    $(".selected button:last-child")?.click();
+    $("#view .select,#view .result")?.click();
 });
-document.addEventListener("dragover", (e) => e.preventDefault());
-document.addEventListener("drop", (e) => {
-  e.preventDefault();
-  if (modal.open) return;
-  const name = e.dataTransfer.files[0]?.name;
-  const found = lib.candidates.filter((c) => c.title === name);
-  if (found.length === 1) pin(found[0].path);
-  else act(() => action("folder"));
-});
+
 async function start() {
-  lib = await api("catalog");
-  render();
+  main.innerHTML = empty(T("正在读取本机工作…", "Loading local work…"));
   await refresh();
 }
 act(start);
@@ -464,6 +440,7 @@ setInterval(async () => {
       tasks = await api("list");
     if (
       !busy &&
+      !$("input:focus") &&
       !modal.open &&
       (JSON.stringify(fresh) !== JSON.stringify(lib) ||
         JSON.stringify(tasks) !== JSON.stringify(db))

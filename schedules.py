@@ -314,18 +314,7 @@ def github(locators, issues):
         if m:
             repos[m[1]] = True
     if not repos:
-        for r in gh(
-            [
-                "repo",
-                "list",
-                "--limit",
-                "15",
-                "--json",
-                "nameWithOwner,isArchived,isFork",
-            ]
-        ):
-            if not r["isArchived"] and not r["isFork"]:
-                repos[r["nameWithOwner"]] = True
+        return None
     plans = []
     events = []
     from concurrent.futures import ThreadPoolExecutor

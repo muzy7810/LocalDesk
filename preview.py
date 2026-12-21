@@ -21,13 +21,15 @@ class Preview(desk.Handler):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
-    old = ROOT.parent / "desk-3"
+    old = ROOT.parent / "desk-32"
+    if not old.is_dir():
+        old = ROOT.parent / "desk-3"
     if not old.is_dir():
         old = ROOT.parent / "desk-beta"
     if not old.is_dir():
         old = ROOT.parent / "console-v2"
     if (
-        ROOT.name == "desk-32"
+        ROOT.name == "desk-33"
         and not os.environ.get("LOCALDESK_HOME")
         and not (ROOT / "projects.json").exists()
         and old.is_dir()
@@ -35,13 +37,15 @@ def main():
     ):
         import shutil
 
-        for name in ("tools", "backups"):
+        for name in ("tools", "backups", "inbox", "records"):
             if (old / name).is_dir() and not (ROOT / name).exists():
                 shutil.copytree(old / name, ROOT / name)
         if (old / "results").is_dir():
             shutil.copytree(old / "results", ROOT / "results", dirs_exist_ok=True)
         for file in (
             "library.json",
+            "collection.json",
+            "register-v1.md",
             "preferences.json",
             "connector.py",
             "connector.json",
@@ -52,7 +56,7 @@ def main():
         atomic(ROOT / "upgraded", b"1")
     identity = dict(
         app="LocalDesk",
-        version="3.0.0-beta.2",
+        version="3.0.0-beta.3",
         instance=desk.key_for(ROOT),
         build="library-3",
         token=secrets.token_hex(24),

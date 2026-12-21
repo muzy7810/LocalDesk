@@ -58,7 +58,6 @@ for name in (
     "catalog.py",
     "skills/localdesk-register/SKILL.md",
     "web/shelf.js",
-    "web/shelf.css",
     "activity.py",
     "background.py",
     "codex_run.py",
@@ -79,9 +78,6 @@ for name in (
     "web/index.html",
     "web/app.js",
     "web/app.css",
-    "docs/home.png",
-    "docs/workflow.png",
-    "docs/demo.gif",
 ):
     dest = target / name
     dest.parent.mkdir(parents=True, exist_ok=True)
