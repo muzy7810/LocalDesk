@@ -463,7 +463,7 @@ function prompt(x, s) {
     s?.prompt?.startsWith(s.title + "\n")
       ? s.prompt.slice(s.title.length + 1)
       : s?.prompt || (!s || s.title !== x.purpose ? x.purpose : ""),
-    t.root ? T("项目位置 ", "Project ") + t.root : "",
+    t.root ? T("请从当前用户的 LocalDesk 工作索引中查找项目：", "Look up this project in the current user’s LocalDesk inventory: ") + t.name + " " + inventoryHint() : "",
     s?.file ? T("相关文件 ", "Reference ") + s.file : "",
     t.handoff,
     t.linked?.length
@@ -958,7 +958,7 @@ function render() {
     pages()[k] +
     "</button>";
   $("nav").innerHTML = ["home", "work", "skills", "results"].map(nav).join("");
-  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 4</small>";
+  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 5</small>";
   $("header").innerHTML =
     "<h1>" +
     pages()[page] +

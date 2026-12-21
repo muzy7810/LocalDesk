@@ -34,6 +34,7 @@ async function refresh() {
     [local, machine, db] = a;
     lib = await api("catalog");
     if (!modal.open) render();
+    api("prepare").catch(()=>say(T("无法更新本机整理说明，请检查用户目录写入权限","Cannot update the brief. Check home folder permissions.")));
     api("inventory", { network: true })
       .then((v) => {
         cloud = v;
@@ -128,14 +129,17 @@ function report(value) {
   return html + "</div>";
 }
 
+function inventoryHint(){
+  return T("请从当前用户主目录的 .localdesk 文件夹读取 LOCALDESK.md。","Read LOCALDESK.md in the .localdesk folder of the current user's home directory.")
+}
 let organizeText = "";
 async function organize() {
-  const { path } = await api("prepare");
+  await api("prepare");
   organizeText =
     T(
-      "请整理我在这台电脑上使用和创建的 AI 技能、工作流、自动化任务及项目，并更新到 LocalDesk。\n\n查找我实际使用的助手和工作区，优先保留我创建、主动安装或用过的内容，跳过内置能力、临时文件和重复副本。\n\n用简单的话说明每项工作能做什么、怎么用，关联技能、项目、入口和成果。同一件事放在一起，保留我的收藏、隐藏状态和个人设置。\n\n请在相关助手支持的用户级长期指令文件（如 AGENTS.md）中补充一条维护约定，今后创建、修改或删除这些内容时同步更新 LocalDesk。已有约定就沿用，不重复添加，不覆盖无关指令。\n\n直接完成并核对结果，不运行工作流，不改项目文件或定时计划。请先读取本机整理说明：\n",
-      "Organize my AI skills, workflows, automations and projects in LocalDesk.\n\nCheck my assistants and workspaces. Prioritize what I created, installed or used. Skip built-ins, temporary files and duplicates.\n\nDescribe each activity in plain language and link its skills, projects, entry points and results. Group related items and preserve favorites, hidden items and preferences.\n\nAdd a single maintenance rule to supported user-level assistant instructions such as AGENTS.md to keep LocalDesk current when these assets are created, changed or removed. Preserve other instructions and reuse existing rules.\n\nUpdate and verify the library without running workflows or changing projects or schedules. Read the local brief first:\n",
-    ) + path;
+      "请整理我在这台电脑上使用和创建的 AI 技能、工作流、自动化任务及项目，并更新到 LocalDesk。\n\n查找我实际使用的助手和工作区，优先保留我创建、主动安装或用过的内容，跳过内置能力、临时文件和重复副本。\n\n用简单的话说明每项工作能做什么、怎么用，关联技能、项目、入口和成果。同一件事放在一起，保留我的收藏、隐藏状态和个人设置。\n\n请在相关助手支持的用户级长期指令文件（如 AGENTS.md）中补充一条维护约定，今后创建、修改或删除这些内容时同步更新 LocalDesk。已有约定就沿用，不重复添加，不覆盖无关指令。\n\n直接完成并核对结果，不运行工作流，不改项目文件或定时计划。\n\n",
+      "Organize my AI skills, workflows, automations and projects in LocalDesk.\n\nCheck my assistants and workspaces. Prioritize what I created, installed or used. Skip built-ins, temporary files and duplicates.\n\nDescribe each activity in plain language and link its skills, projects, entry points and results. Group related items and preserve favorites, hidden items and preferences.\n\nAdd a single maintenance rule to supported user-level assistant instructions such as AGENTS.md to keep LocalDesk current when these assets are created, changed or removed. Preserve other instructions and reuse existing rules.\n\nUpdate and verify the library without running workflows or changing projects or schedules.\n\n",
+    ) + inventoryHint();
   show(
     T("让 AI 整理", "Organize with AI"),
     '<div class="brief">' +
@@ -219,23 +223,9 @@ async function action(a, k) {
       modal.close();
       return copy(organizeText);
     case "skillCopy":
-      await copy(
-        T("请使用技能 ", "Please use the skill ") +
-          s.raw +
-          T(
-            " 帮我完成以下任务。如果当前助手没有加载该技能，请先阅读 ",
-            " for my request. If unavailable, first read ",
-          ) +
-          (
-            s.copies.find((c) => !c.disabled && host === c.agent) ||
-            s.copies.find((c) => !c.disabled && !c.cached) ||
-            s.copies[0]
-          ).path +
-          T(
-            "。请根据我的需求开始，缺少必要信息时先问我。",
-            " and ask me for missing inputs.",
-          ),
-      );
+      await copy(T("请使用技能 ", "Please use the skill ") + s.raw +
+        (host ? " ("+host+")" : "") +
+        T(" 帮我完成任务。若没有加载该技能，请按名称在当前用户的技能目录或 LocalDesk 索引中查找。缺少必要信息时先问我。"," for my task. If unavailable, look it up by name in the current user's skills or LocalDesk inventory. Ask for any missing inputs.")+" "+inventoryHint());
       return recent(k);
     case "reveal":
       await api("skill", { id: k, reveal: true });

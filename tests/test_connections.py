@@ -20,6 +20,25 @@ class Connections(unittest.TestCase):
         )
         self.app = hub.Hub(self.root)
 
+    def test_brief_follows_current_profile(self):
+        for user in ("Example", "新用户 B"):
+            home = self.root / user
+            data = self.root / "alternate" / user
+            home.mkdir()
+            data.mkdir(parents=True)
+            with patch.object(Path, "home", return_value=home):
+                app = hub.Hub(data)
+                self.assertEqual(app.request({"op": "prepare"}), {"ready": True})
+                locator = home / ".localdesk/LOCALDESK.md"
+                path = Path(locator.read_text(encoding="utf8").splitlines()[-1])
+                self.assertEqual(path.parent, data)
+                brief = path.read_text(encoding="utf8")
+                self.assertIn(json.dumps(str(data / "inbox/library.json"), ensure_ascii=False), brief)
+                locator.write_text("user notes")
+                with self.assertRaises(ValueError):
+                    app.prepare()
+                self.assertEqual(locator.read_text(), "user notes")
+
     def test_skill_versions_are_preserved(self):
         for name in ("WorkBuddy", "Codex"):
             f = self.hosts[name] / "skills/demo/SKILL.md"

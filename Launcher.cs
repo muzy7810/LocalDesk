@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using System.Threading;
 
 internal static class Launcher {
-    const string Version = "3.0.0-beta.4";
+    const string Version = "3.0.0-beta.5";
     [STAThread]
     static void Main() {
         try {
