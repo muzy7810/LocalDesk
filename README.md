@@ -4,7 +4,7 @@ A personal Windows workspace for AI skills, reusable work and the files you made
 
 [简体中文](README.zh-CN.md) · [Published builds](https://github.com/muzy7810/LocalDesk/releases)
 
-## Beta 3 preview
+## Beta 4 preview
 
 Run the unsigned Windows x64 EXE or extract the portable ZIP and open LocalDesk.cmd. The app opens in your browser on this computer. No API key is needed. This preview may be newer than the published builds.
 
@@ -12,13 +12,13 @@ Run the unsigned Windows x64 EXE or extract the portable ZIP and open LocalDesk.
 - **My work** groups steps, projects, skills and schedules. Use the action on the row, or open the name for details. Steps are instructions you can copy, not an automatic chain.
 - **Skills** groups installations by skill name. Check locations and differences before choosing an assistant. Filter by source to see built-ins and plugin caches. An installation record does not guarantee availability in the current conversation.
 - **Results** lists supported files. Text, Markdown, CSV and standard Word documents have text previews. Use Open for other formats. Run history is separate.
-- **Organize with AI** prepares a local brief. Copy the request to an assistant that can read your projects and write to your private inbox. Folder scope and natural-language requests are optional. The library watches for changes while open. Without an assistant you can still browse detected work and skills. The [registration skill](skills/localdesk-register/SKILL.md) is optional.
+- **Organize with AI** prepares a local brief. Copy the request to an assistant that can read your projects and write to your private inbox. The request includes an ongoing maintenance rule for supported user-level instruction files. The library watches for changes while open. Without an assistant you can still browse detected work and skills. The [registration skill](skills/localdesk-register/SKILL.md) is optional.
 
 ## Privacy and recovery
 
-Private files live in ~/Documents/LocalDesk-Private/desk-33. Check your folder sync settings. The assistant brief contains local paths, skill locations and workflow details. Folder scope limits the investigation requested, not the assistant's permissions. A provider may receive content the assistant reads. LocalDesk uses a local server. Linked services, assistants and opened tools may use the network. Review executable launches. Python tools require their own runtime. Registration itself runs no projects. Schedules are read-only.
+Private files live in ~/Documents/LocalDesk-Private/desk-34. Check your folder sync settings. The assistant brief contains local paths, skill locations and workflow details. A provider may receive content the assistant reads. LocalDesk uses a local server. Linked services, assistants and opened tools may use the network. Review executable launches. Python tools require their own runtime. Registration itself runs no projects. Schedules are read-only.
 
-Undo a recent registration in Settings or restore hidden items on their own page. Beta 3 imports supported earlier data once. Older versions keep separate data. Keep a copy of the private folder before changing machines.
+Undo a recent registration in Settings or restore hidden items on their own page. Beta 4 imports supported earlier data once. Older versions keep separate data. Keep a copy of the private folder before changing machines.
 
 ## Contribute
 

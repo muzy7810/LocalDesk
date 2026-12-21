@@ -21,7 +21,9 @@ class Preview(desk.Handler):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
-    old = ROOT.parent / "desk-32"
+    old = ROOT.parent / "desk-33"
+    if not old.is_dir():
+        old = ROOT.parent / "desk-32"
     if not old.is_dir():
         old = ROOT.parent / "desk-3"
     if not old.is_dir():
@@ -29,7 +31,7 @@ def main():
     if not old.is_dir():
         old = ROOT.parent / "console-v2"
     if (
-        ROOT.name == "desk-33"
+        ROOT.name == "desk-34"
         and not os.environ.get("LOCALDESK_HOME")
         and not (ROOT / "projects.json").exists()
         and old.is_dir()
@@ -56,7 +58,7 @@ def main():
         atomic(ROOT / "upgraded", b"1")
     identity = dict(
         app="LocalDesk",
-        version="3.0.0-beta.3",
+        version="3.0.0-beta.4",
         instance=desk.key_for(ROOT),
         build="library-3",
         token=secrets.token_hex(24),

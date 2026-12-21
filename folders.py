@@ -2,14 +2,6 @@ from pathlib import Path
 from storage import need
 import json, subprocess, os
 
-PICKER = r"""
-Add-Type -AssemblyName System.Windows.Forms
-$dialog=New-Object System.Windows.Forms.FolderBrowserDialog
-$dialog.ShowNewFolderButton=$false
-if ($dialog.ShowDialog() -eq 'OK') { ConvertTo-Json -InputObject $dialog.SelectedPath } else { '""' }
-"""
-
-
 def powershell(script, target="", timeout=10):
     exe = (
         Path(os.environ.get("SystemRoot", ""))

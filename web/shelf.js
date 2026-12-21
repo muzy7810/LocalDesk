@@ -167,8 +167,6 @@ let skills = [],
   results = [],
   source = "",
   host = "",
-  scope = "",
-  target = "",
   loading = false;
 const pages = () => ({
   home: T("首页", "Home"),
@@ -573,13 +571,11 @@ function home() {
       T("找回你用 AI 做过的工作", "Rediscover your AI work") +
       "</h2><p>" +
       T(
-        "让常用助手帮你找回项目和技能，或从一个文件夹开始。",
-        "Ask your assistant to find projects and skills, or start with a folder.",
+        "把整理指令发给常用的 AI 助手。",
+        "Send the instructions to your AI assistant.",
       ) +
       "</p>" +
       P("ai", T("让 AI 整理", "Organize with AI")) +
-      " " +
-      B("folder", T("打开项目文件夹", "Choose project folder")) +
       "</article>"
     );
   return (
@@ -682,7 +678,6 @@ function panel(x) {
     (x.purpose ? "<p>" + E(x.purpose) + "</p>" : "") +
     '<div class="buttons">' +
     primary(x) +
-    B("ai", T("让 AI 修改", "Ask AI to edit"), x.key) +
     (x.root &&
     (x.mode !== "folder" || x.g?.actions?.length || x.g?.choices?.length)
       ? B("project", T("项目目录", "Folder"), x.key)
@@ -963,12 +958,11 @@ function render() {
     pages()[k] +
     "</button>";
   $("nav").innerHTML = ["home", "work", "skills", "results"].map(nav).join("");
-  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 3</small>";
+  $("#foot").innerHTML = nav("settings") + "<small>LocalDesk　3 Beta 4</small>";
   $("header").innerHTML =
     "<h1>" +
     pages()[page] +
     "</h1><div>" +
-    (page === "work" ? B("folder", T("选择文件夹", "Choose folder")) : "") +
     B("refresh", T("刷新", "Refresh")) +
     (["home", "work", "skills"].includes(page)
       ? P("ai", T("让 AI 整理", "Organize with AI"))

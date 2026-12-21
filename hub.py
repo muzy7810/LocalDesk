@@ -9,7 +9,6 @@ import schedules
 from storage import need, digest, now, encode, atomic
 from projects import Projects, uid, clean, LIVE
 from context_notes import ReadOnlyWorkspace
-import folders
 from library import Library
 
 
@@ -165,15 +164,9 @@ class Hub(Projects):
         need(not c["disabled"], "技能在原平台已停用")
         return inv.prompt(c)
 
-    def prepare(self, b):
-        from library import local
-
-        scope = b.get("folder", "")
-        if scope:
-            need(local(Path(scope)) and Path(scope).is_dir(), "请选择有效文件夹")
+    def prepare(self):
         with self.library.lock:
             data = self.catalog.snapshot()
-        target = b.get("id", "")
         paths = [
             {
                 "id": x["key"],
@@ -216,13 +209,9 @@ class Hub(Projects):
             for f in old["flows"] + old["legacy"]
         ]
         info = dict(
-            scope=scope or target or "all",
+            scope="all",
             destination=str(self.catalog.inbox / "library.json"),
-            projects=[
-                c
-                for c in data["candidates"]
-                if not scope and (not target or c["ref"] == target)
-            ],
+            projects=data['candidates'],
             work=paths,
             skills=skills,
             groups=groups,
@@ -244,7 +233,7 @@ class Hub(Projects):
             + json.dumps(info, ensure_ascii=False, indent=2)
         )
         path = self.root / (
-            "organize-" + inv.identifier(scope or target or "all") + ".md"
+            "organize-" + inv.identifier("all") + ".md"
         )
         atomic(path, text.encode("utf8"))
         return dict(path=str(path))
@@ -305,7 +294,7 @@ class Hub(Projects):
                 os.startfile(str(path))
                 return {}
         if op == "prepare":
-            return self.prepare(b)
+            return self.prepare()
         if op == "artifact":
             return self.artifact(b)
         if op == "catalog" or op.startswith("collection-"):

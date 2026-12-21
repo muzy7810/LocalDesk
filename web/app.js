@@ -50,37 +50,100 @@ async function recent(id) {
   lib = await api("catalog");
   if (page === "home" && !modal.open) render();
 }
-async function transfer(direct) {
-  const goal = $("dialog textarea").value.trim(),
-    x = tool(target);
-  const note = await api("prepare", { id: target, folder: scope });
-  const text = [
-    T("请读取本机整理说明", "Please read the local brief") +
-      "「" +
-      note.path +
-      "」",
-    x
-      ? T("请修改", "Update") + "「" + x.name + "」"
-      : scope
-        ? T("请只整理指定文件夹。", "Organize only the selected folder.")
-        : T(
-            "请整理我的 AI 工作、项目和技能。",
-            "Organize my AI work, projects and skills.",
-          ),
-    goal,
-    T(
-      "核实后更新 LocalDesk，保留原有内容。",
-      "Verify and update LocalDesk while preserving existing records.",
-    ),
-  ].join("\n");
-  if (direct) {
-    await api("shelf-codex", { id: x.key, root: x.root, goal: text });
-    modal.close();
-    say(T("请在 Codex 中继续", "Continue in Codex"));
-  } else {
-    modal.close();
-    await copy(text);
+function report(value) {
+  const lines = String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
+  const inline = (s) =>
+    E(s)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const cells = (s) =>
+    s
+      .trim()
+      .replace(/^\||\|$/g, "")
+      .split(/(?<!\\)\|/)
+      .map((v) => v.trim().replace(/\\\|/g, "|"));
+  let html = '<div class="report">';
+  for (let i = 0; i < lines.length; i++) {
+    const s = lines[i].trim();
+    if (!s) continue;
+    if (s.startsWith("```")) {
+      let block = [];
+      while (++i < lines.length && !lines[i].trim().startsWith("```"))
+        block.push(lines[i]);
+      html += "<pre>" + E(block.join("\n")) + "</pre>";
+      continue;
+    }
+    if (s.includes("|") && lines[i + 1]?.includes("|")) {
+      const columns = cells(s),
+        rule = cells(lines[i + 1]);
+      if (
+        columns.length > 1 &&
+        columns.length === rule.length &&
+        rule.every((c) => /^:?-{3,}:?$/.test(c))
+      ) {
+        i++;
+        const row = (data, tag) =>
+          "<tr>" +
+          columns
+            .map(
+              (_, j) =>
+                "<" +
+                tag +
+                (rule[j].endsWith(":") ? ' class="num"' : "") +
+                ">" +
+                inline(data[j] ?? "") +
+                "</" +
+                tag +
+                ">",
+            )
+            .join("") +
+          "</tr>";
+        html +=
+          '<div class="gridTable"><table><thead>' +
+          row(columns, "th") +
+          "</thead><tbody>";
+        while (
+          lines[i + 1]?.includes("|") &&
+          cells(lines[i + 1]).length === columns.length
+        )
+          html += row(cells(lines[++i]), "td");
+        html += "</tbody></table></div>";
+        continue;
+      }
+    }
+    const h = s.match(/^#{1,6}\s+(.+)/),
+      item = s.match(/^([-*+]|\d+[.)])\s+(.+)/);
+    html += h
+      ? "<h3>" + inline(h[1]) + "</h3>"
+      : item
+        ? '<div class="point"><span>' +
+          (/^\d/.test(item[1]) ? item[1] : "•") +
+          "</span><div>" +
+          inline(item[2]) +
+          "</div></div>"
+        : "<p>" + inline(s) + "</p>";
   }
+  return html + "</div>";
+}
+
+let organizeText = "";
+async function organize() {
+  const { path } = await api("prepare");
+  organizeText =
+    T(
+      "请整理我在这台电脑上使用和创建的 AI 技能、工作流、自动化任务及项目，并更新到 LocalDesk。\n\n查找我实际使用的助手和工作区，优先保留我创建、主动安装或用过的内容，跳过内置能力、临时文件和重复副本。\n\n用简单的话说明每项工作能做什么、怎么用，关联技能、项目、入口和成果。同一件事放在一起，保留我的收藏、隐藏状态和个人设置。\n\n请在相关助手支持的用户级长期指令文件（如 AGENTS.md）中补充一条维护约定，今后创建、修改或删除这些内容时同步更新 LocalDesk。已有约定就沿用，不重复添加，不覆盖无关指令。\n\n直接完成并核对结果，不运行工作流，不改项目文件或定时计划。请先读取本机整理说明：\n",
+      "Organize my AI skills, workflows, automations and projects in LocalDesk.\n\nCheck my assistants and workspaces. Prioritize what I created, installed or used. Skip built-ins, temporary files and duplicates.\n\nDescribe each activity in plain language and link its skills, projects, entry points and results. Group related items and preserve favorites, hidden items and preferences.\n\nAdd a single maintenance rule to supported user-level assistant instructions such as AGENTS.md to keep LocalDesk current when these assets are created, changed or removed. Preserve other instructions and reuse existing rules.\n\nUpdate and verify the library without running workflows or changing projects or schedules. Read the local brief first:\n",
+    ) + path;
+  show(
+    T("让 AI 整理", "Organize with AI"),
+    '<div class="brief">' +
+      E(organizeText) +
+      "</div><footer>" +
+      P("copyOrg", T("复制指令", "Copy instructions")) +
+      "</footer>",
+  );
 }
 async function action(a, k) {
   const x = tool(k),
@@ -151,58 +214,10 @@ async function action(a, k) {
       await update("shelf-install", { id: k });
       return say(T("请在新对话中使用", "Use in a new conversation"));
     case "ai":
-      target = k;
-      scope = "";
-      show(
-        x
-          ? T("让 AI 修改 · ", "Edit with AI · ") + x.name
-          : T("让 AI 整理", "Organize with AI"),
-        (x
-          ? ""
-          : '<div class="buttons">' +
-            B("scope", T("整台电脑", "This computer"), "", "active") +
-            B("scope", T("指定文件夹", "Choose folder"), "folder") +
-            '</div><small id="scope"></small>') +
-          '<textarea rows="4" maxlength="900" placeholder="' +
-          (x
-            ? T("希望怎样改？", "What would you like to change?")
-            : T(
-                "有特别想整理的内容吗？（可选）",
-                "Any specific requests? (optional)",
-              )) +
-          '"></textarea><small>' +
-          T(
-            "复制后发给能读写本机文件的助手。",
-            "Send to an assistant with local file access.",
-          ) +
-          "</small><footer>" +
-          (x?.root && !x.candidate && local.engines?.Codex === "已登录"
-            ? B("direct", T("在 Codex 中打开", "Open in Codex"))
-            : "") +
-          P("transfer", T("复制指令", "Copy instructions")) +
-          "</footer>",
-      );
-      $("dialog textarea").focus();
-      return;
-    case "scope": {
-      const v = k ? (await api("folder")).path : "";
-      if (k && !v) return;
-      scope = v;
-      $("#scope").textContent = v;
-      document
-        .querySelectorAll("[data-a=scope]")
-        .forEach((b) => b.classList.toggle("active", b.dataset.k === k));
-      return;
-    }
-    case "transfer":
-    case "direct":
-      return transfer(a === "direct");
-    case "folder": {
-      const id = (await api("folder")).path;
-      if (!id) return;
-      await update("shelf-folder", { id });
-      return navigate("work", tools.find((t) => same(t.root, id))?.key);
-    }
+      return organize();
+    case "copyOrg":
+      modal.close();
+      return copy(organizeText);
     case "skillCopy":
       await copy(
         T("请使用技能 ", "Please use the skill ") +
@@ -283,7 +298,7 @@ async function action(a, k) {
           E(r.path) +
           "</small>" +
           (r.text
-            ? "<pre>" + E(r.text) + "</pre>"
+            ? report(r.text)
             : "<p>" +
               E(r.name) +
               " · " +
@@ -314,8 +329,7 @@ async function action(a, k) {
     case "repair":
       return show(
         x.name,
-        empty(cn ? x.problem : "Check the entry location and dependencies.") +
-          P("ai", T("让 AI 修改", "Ask AI to edit"), k),
+        empty(cn ? x.problem : "Check the entry location and dependencies."),
       );
     case "project":
     case "output":
@@ -346,14 +360,14 @@ async function action(a, k) {
       const t = await api("detail", { id: k });
       return show(
         t.name,
-        "<p>" +
-          E(
-            t.done.map((d) => d.result).join("\n") ||
-              t.message ||
-              T("尚无结果", "No result yet"),
-          ) +
-          "</p>" +
-          (t.file ? B("locate", T("定位文件", "Show file"), k) : ""),
+        report(
+          t.done
+            .map((d) => d.result)
+            .filter(Boolean)
+            .join("\n\n") ||
+            t.message ||
+            T("尚无结果", "No result yet"),
+        ) + (t.file ? B("locate", T("定位文件", "Show file"), k) : ""),
       );
     }
     case "locate":

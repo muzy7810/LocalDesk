@@ -7,7 +7,7 @@ from pathlib import Path
 SID = "S-1-5-21-1307139725-2239872367-2498071052-51021"
 ROOT = Path(
     os.environ.get("LOCALDESK_HOME")
-    or Path.home() / "Documents/LocalDesk-Private/desk-33"
+    or Path.home() / "Documents/LocalDesk-Private/desk-34"
 ).absolute()
 
 

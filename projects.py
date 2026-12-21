@@ -12,7 +12,6 @@ import activity
 import background
 import codex_run
 import context_notes
-import folders
 from storage import now, need, digest, encode, atomic
 from context_notes import mask
 
@@ -293,8 +292,6 @@ class Projects:
         op = b["op"]
         if op == "refresh":
             return self.refresh()
-        if op == "folder":
-            return dict(path=folders.powershell(folders.PICKER, timeout=120))
         if op == "login":
             background.login()
             return {}
